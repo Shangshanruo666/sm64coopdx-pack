@@ -60,7 +60,7 @@ on:
     branches: [dev]
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: build-${{ github.ref }}
@@ -70,7 +70,6 @@ env:
   IS_CHINESE: ${{ github.event.inputs.upstream == '原版' && 'false' || 'true' }}
   USE_DJUI_MODERN: ${{ github.event.inputs.djui_modern == 'false' && 'false' || 'true' }}
   USE_SM64IQUEDX: ${{ github.event.inputs.sm64iquedx == 'false' && 'false' || 'true' }}
-  DO_PUBLISH: ${{ github.event.inputs.publish == 'true' && 'true' || 'false' }}
 
 jobs:
   config:
@@ -83,15 +82,20 @@ jobs:
       android_ref: ${{ steps.cfg.outputs.android_ref }}
       djui_modern_url: ${{ steps.cfg.outputs.djui_modern_url }}
       djui_modern_ref: ${{ steps.cfg.outputs.djui_modern_ref }}
+      djui_modern_install_base: ${{ steps.cfg.outputs.djui_modern_install_base }}
       sm64iquedx_url: ${{ steps.cfg.outputs.sm64iquedx_url }}
       sm64iquedx_ref: ${{ steps.cfg.outputs.sm64iquedx_ref }}
+      sm64iquedx_install_base: ${{ steps.cfg.outputs.sm64iquedx_install_base }}
       pack_id: ${{ steps.cfg.outputs.pack_id }}
       pack_title: ${{ steps.cfg.outputs.pack_title }}
       pack_authors: ${{ steps.cfg.outputs.pack_authors }}
       pack_version: ${{ steps.cfg.outputs.pack_version }}
       output_dir: ${{ steps.cfg.outputs.output_dir }}
-      release_notes: ${{ steps.cfg.outputs.release_notes }}
+      release_notes_file: ${{ steps.cfg.outputs.release_notes_file }}
+      release_notes_text: ${{ steps.cfg.outputs.release_notes_text }}
       icon: ${{ steps.cfg.outputs.icon }}
+      linux_icon: ${{ steps.cfg.outputs.linux_icon }}
+      macos_icon: ${{ steps.cfg.outputs.macos_icon }}
       win_runtime: ${{ steps.cfg.outputs.win_runtime }}
       win_channel: ${{ steps.cfg.outputs.win_channel }}
       win_msi: ${{ steps.cfg.outputs.win_msi }}
@@ -149,18 +153,33 @@ jobs:
           dm_ref=$(override '${{ inputs.djui_modern_ref }}' "$dm_ref" "$dm_ref")
           iq_url=$(override '${{ inputs.sm64iquedx_url }}' "$iq_url" "$iq_url")
           iq_ref=$(override '${{ inputs.sm64iquedx_ref }}' "$iq_ref" "$iq_ref")
+          # 安装脚本从 GitHub 仓库 URL 取 install.sh：仓库 URL 不能带 .git 后缀。
+          # 同时允许用户直接传 raw.githubusercontent.com 完整地址。
+          normalize_install_url() {
+            case "$1" in
+              https://raw.githubusercontent.com/*/install.sh) printf '%s\n' "$1" ;;
+              https://github.com/*) printf '%s\n' "${1%.git}" ;;
+              *) echo "::error::模块 URL 必须是 https://github.com/<owner>/<repo>[.git] 或 raw.githubusercontent.com 完整地址: $1"; exit 1 ;;
+            esac
+          }
+          dm_install_base=$(normalize_install_url "$dm_url")
+          iq_install_base=$(normalize_install_url "$iq_url")
           emit() { printf '%s=%s\n' "$1" "$2" >> "$GITHUB_OUTPUT"; }
           emit desktop_url "$d_url"; emit desktop_ref "$d_ref"
           emit android_url "$a_url"; emit android_ref "$a_ref"
           emit djui_modern_url "$dm_url"; emit djui_modern_ref "$dm_ref"
           emit sm64iquedx_url "$iq_url"; emit sm64iquedx_ref "$iq_ref"
+          emit djui_modern_install_base "$dm_install_base"; emit sm64iquedx_install_base "$iq_install_base"
           emit pack_id "$(get velopack.packId)"
           emit pack_title "$(get velopack.packTitle)"
           emit pack_authors "$(get velopack.packAuthors)"
           emit pack_version "$(get velopack.packVersion)"
           emit output_dir "$(get velopack.outputDir)"
-          emit release_notes "$(get velopack.releaseNotes)"
+          emit release_notes_file "$(get velopack.releaseNotesFile)"
+          emit release_notes_text "$(get velopack.releaseNotesText)"
           emit icon "$(get velopack.icon)"
+          emit linux_icon "$(get velopack.linuxIcon)"
+          emit macos_icon "$(get velopack.macosIcon)"
           emit win_runtime "$(get velopack.windows.runtime)"
           emit win_channel "$(get velopack.windows.channel)"
           emit win_msi "$(get velopack.windows.msi)"
@@ -200,27 +219,32 @@ jobs:
     name: Linux
     needs: config
     runs-on: ubuntu-22.04
-    if: ${{ (github.event_name != 'push' || contains(github.event.head_commit.message, '[build]')) && github.event.pull_request.draft == false }}
+    if: ${{ needs.config.result == 'success' && (github.event_name != 'push' || contains(github.event.head_commit.message, '[build]')) && github.event.pull_request.draft == false }}
     steps:
       - name: Clone 上游
         run: git clone --depth 1 --branch '${{ needs.config.outputs.desktop_ref }}' '${{ needs.config.outputs.desktop_url }}' sm64coopdx
-      - uses: actions/checkout@v4
-        with:
-          path: pipeline
       - name: 安装依赖
         run: sudo apt update && sudo apt install -y build-essential git python3 libglew-dev libsdl2-dev libz-dev libcurl4-openssl-dev zip curl patch
       - name: 安装 djui_modern
         if: env.USE_DJUI_MODERN == 'true'
         working-directory: sm64coopdx
         run: |
-          curl -LSs '${{ needs.config.outputs.djui_modern_url }}/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh' \
-            | bash -s '${{ needs.config.outputs.djui_modern_ref }}'
+          install_url='${{ needs.config.outputs.djui_modern_install_base }}'
+          case "$install_url" in
+            *raw.githubusercontent.com/*) curl -LSs "$install_url" | bash -s '${{ needs.config.outputs.djui_modern_ref }}' ;;
+            *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh" | bash -s '${{ needs.config.outputs.djui_modern_ref }}' ;;
+          esac
       - name: 安装 sm64iquedx
         if: env.USE_SM64IQUEDX == 'true'
         working-directory: sm64coopdx
         run: |
-          curl -LSs '${{ needs.config.outputs.sm64iquedx_url }}/raw/refs/heads/${{ needs.config.outputs.sm64iquedx_ref }}/install.sh' \
-            | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}'
+          install_url='${{ needs.config.outputs.sm64iquedx_install_base }}'
+          iq_extra=()
+          [ "$USE_DJUI_MODERN" = 'true' ] && iq_extra+=(--djui_modern)
+          case "$install_url" in
+            *raw.githubusercontent.com/*) curl -LSs "$install_url" | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' "${iq_extra[@]}" ;;
+            *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.sm64iquedx_ref }}/install.sh" | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' "${iq_extra[@]}" ;;
+          esac
       - name: 编译
         working-directory: sm64coopdx
         run: make -j$(nproc)
@@ -234,12 +258,18 @@ jobs:
         run: zip -r sm64coopdx_Linux_${{ needs.config.outputs.suffix }}.zip dynos lang mods palettes libdiscord_game_sdk.so sm64coopdx coopdx_updater
       - name: 安装 Velopack
         run: |
-          dotnet tool install -g vpk --version '${{ needs.config.outputs.vpk_version }}' || dotnet tool update -g vpk --version '${{ needs.config.outputs.vpk_version }}'
+          vpk_version='${{ needs.config.outputs.vpk_version }}'
+          if [ -n "$vpk_version" ] && [ "$vpk_version" != 'latest' ]; then
+            dotnet tool install -g vpk --version "$vpk_version" || dotnet tool update -g vpk --version "$vpk_version"
+          else
+            dotnet tool install -g vpk || dotnet tool update -g vpk
+          fi
           echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
       - name: Velopack 打包（Linux AppImage）
         working-directory: sm64coopdx
         run: |
           set -euo pipefail
+          printf '%s\n' '${{ needs.config.outputs.release_notes_text }}' > '${{ needs.config.outputs.release_notes_file }}'
           packdir=$(mktemp -d)
           python3 - "$packdir" '${{ needs.config.outputs.linux_include }}' <<'PY'
           import json, os, shutil, sys
@@ -253,11 +283,12 @@ jobs:
           exclude='${{ needs.config.outputs.linux_exclude }}'
           exargs=()
           while IFS= read -r pat; do [ -n "$pat" ] && exargs+=(--exclude "$pat"); done < <(python3 -c 'import json,sys; print("\n".join(json.loads(sys.argv[1])))' "$exclude")
+          [ -n '${{ needs.config.outputs.linux_icon }}' ] && exargs+=(--icon '${{ needs.config.outputs.linux_icon }}')
           vpk linux pack -u '${{ needs.config.outputs.pack_id }}' -v '${{ needs.config.outputs.pack_version }}' \
             -p "$packdir" -o '${{ needs.config.outputs.output_dir }}/linux' \
             -t '${{ needs.config.outputs.pack_title }}' -a '${{ needs.config.outputs.pack_authors }}' \
             -r '${{ needs.config.outputs.linux_runtime }}' -c '${{ needs.config.outputs.linux_channel }}' \
-            -e '${{ needs.config.outputs.linux_main_exe }}' -n '${{ needs.config.outputs.release_notes }}' \
+            -e '${{ needs.config.outputs.linux_main_exe }}' -n '${{ needs.config.outputs.release_notes_file }}' \
             "${exargs[@]}"
       - uses: actions/upload-artifact@v4
         with:
@@ -271,27 +302,32 @@ jobs:
     name: SteamOS
     needs: config
     runs-on: ubuntu-22.04
-    if: ${{ (github.event_name != 'push' || contains(github.event.head_commit.message, '[build]')) && github.event.pull_request.draft == false }}
+    if: ${{ needs.config.result == 'success' && (github.event_name != 'push' || contains(github.event.head_commit.message, '[build]')) && github.event.pull_request.draft == false }}
     steps:
       - name: Clone 上游
         run: git clone --depth 1 --branch '${{ needs.config.outputs.desktop_ref }}' '${{ needs.config.outputs.desktop_url }}' sm64coopdx
-      - uses: actions/checkout@v4
-        with:
-          path: pipeline
       - name: 安装依赖
         run: sudo apt update && sudo apt install -y build-essential git python3 libglew-dev libsdl2-dev libz-dev libcurl4-openssl-dev zip curl patch
       - name: 安装 djui_modern
         if: env.USE_DJUI_MODERN == 'true'
         working-directory: sm64coopdx
         run: |
-          curl -LSs '${{ needs.config.outputs.djui_modern_url }}/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh' \
-            | bash -s '${{ needs.config.outputs.djui_modern_ref }}'
+          install_url='${{ needs.config.outputs.djui_modern_install_base }}'
+          case "$install_url" in
+            *raw.githubusercontent.com/*) curl -LSs "$install_url" | bash -s '${{ needs.config.outputs.djui_modern_ref }}' ;;
+            *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh" | bash -s '${{ needs.config.outputs.djui_modern_ref }}' ;;
+          esac
       - name: 安装 sm64iquedx
         if: env.USE_SM64IQUEDX == 'true'
         working-directory: sm64coopdx
         run: |
-          curl -LSs '${{ needs.config.outputs.sm64iquedx_url }}/raw/refs/heads/${{ needs.config.outputs.sm64iquedx_ref }}/install.sh' \
-            | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}'
+          install_url='${{ needs.config.outputs.sm64iquedx_install_base }}'
+          iq_extra=()
+          [ "$USE_DJUI_MODERN" = 'true' ] && iq_extra+=(--djui_modern)
+          case "$install_url" in
+            *raw.githubusercontent.com/*) curl -LSs "$install_url" | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' "${iq_extra[@]}" ;;
+            *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.sm64iquedx_ref }}/install.sh" | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' "${iq_extra[@]}" ;;
+          esac
       - name: 编译
         working-directory: sm64coopdx
         run: make -j$(nproc) HANDHELD=1
@@ -313,15 +349,13 @@ jobs:
     name: Windows (MSI)
     needs: config
     runs-on: windows-latest
+    if: ${{ needs.config.result == 'success' && (github.event_name != 'push' || contains(github.event.head_commit.message, '[build]')) && github.event.pull_request.draft == false }}
     defaults:
       run:
         shell: msys2 {0}
     steps:
       - name: Clone 上游
         run: git clone --depth 1 --branch '${{ needs.config.outputs.desktop_ref }}' '${{ needs.config.outputs.desktop_url }}' sm64coopdx
-      - uses: actions/checkout@v4
-        with:
-          path: pipeline
       - name: 安装 MSYS2 工具链
         uses: msys2/setup-msys2@v2
         with:
@@ -334,14 +368,22 @@ jobs:
         if: env.USE_DJUI_MODERN == 'true'
         working-directory: sm64coopdx
         run: |
-          curl -LSs '${{ needs.config.outputs.djui_modern_url }}/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh' \
-            | bash -s '${{ needs.config.outputs.djui_modern_ref }}'
+          install_url='${{ needs.config.outputs.djui_modern_install_base }}'
+          case "$install_url" in
+            *raw.githubusercontent.com/*) curl -LSs "$install_url" | bash -s '${{ needs.config.outputs.djui_modern_ref }}' ;;
+            *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh" | bash -s '${{ needs.config.outputs.djui_modern_ref }}' ;;
+          esac
       - name: 安装 sm64iquedx
         if: env.USE_SM64IQUEDX == 'true'
         working-directory: sm64coopdx
         run: |
-          curl -LSs '${{ needs.config.outputs.sm64iquedx_url }}/raw/refs/heads/${{ needs.config.outputs.sm64iquedx_ref }}/install.sh' \
-            | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}'
+          install_url='${{ needs.config.outputs.sm64iquedx_install_base }}'
+          iq_extra=()
+          [ "$USE_DJUI_MODERN" = 'true' ] && iq_extra+=(--djui_modern)
+          case "$install_url" in
+            *raw.githubusercontent.com/*) curl -LSs "$install_url" | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' "${iq_extra[@]}" ;;
+            *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.sm64iquedx_ref }}/install.sh" | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' "${iq_extra[@]}" ;;
+          esac
       - name: 编译
         working-directory: sm64coopdx
         run: make -j$(nproc)
@@ -355,13 +397,19 @@ jobs:
         run: zip -r sm64coopdx_Windows_${{ needs.config.outputs.suffix }}.zip dynos lang mods palettes coop.map discord_game_sdk.dll sm64coopdx.exe coopdx_updater.exe
       - name: 安装 Velopack
         run: |
-          dotnet tool install -g vpk --version '${{ needs.config.outputs.vpk_version }}' || dotnet tool update -g vpk --version '${{ needs.config.outputs.vpk_version }}'
+          vpk_version='${{ needs.config.outputs.vpk_version }}'
+          if [ -n "$vpk_version" ] && [ "$vpk_version" != 'latest' ]; then
+            dotnet tool install -g vpk --version "$vpk_version" || dotnet tool update -g vpk --version "$vpk_version"
+          else
+            dotnet tool install -g vpk || dotnet tool update -g vpk
+          fi
           export PATH="$HOME/.dotnet/tools:$PATH"
           echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
       - name: Velopack 打包（Setup.exe + MSI）
         working-directory: sm64coopdx
         run: |
           set -euo pipefail
+          printf '%s\n' '${{ needs.config.outputs.release_notes_text }}' > '${{ needs.config.outputs.release_notes_file }}'
           packdir=$(mktemp -d)
           python3 - "$packdir" '${{ needs.config.outputs.win_include }}' <<'PY'
           import json, os, shutil, sys
@@ -381,7 +429,7 @@ jobs:
             -p "$packdir" -o '${{ needs.config.outputs.output_dir }}/windows' \
             -t '${{ needs.config.outputs.pack_title }}' -a '${{ needs.config.outputs.pack_authors }}' \
             -r '${{ needs.config.outputs.win_runtime }}' -c '${{ needs.config.outputs.win_channel }}' \
-            -e '${{ needs.config.outputs.win_main_exe }}' -n '${{ needs.config.outputs.release_notes }}' \
+            -e '${{ needs.config.outputs.win_main_exe }}' -n '${{ needs.config.outputs.release_notes_file }}' \
             --icon '${{ needs.config.outputs.icon }}' \
             --instLocation '${{ needs.config.outputs.win_inst_location }}' \
             --skipVeloAppCheck \
@@ -398,38 +446,48 @@ jobs:
     name: macOS ARM
     needs: config
     runs-on: macos-26
-    if: ${{ (github.event_name != 'push' || contains(github.event.head_commit.message, '[build]')) && github.event.pull_request.draft == false }}
+    if: ${{ needs.config.result == 'success' && (github.event_name != 'push' || contains(github.event.head_commit.message, '[build]')) && github.event.pull_request.draft == false }}
     steps:
       - name: Clone 上游
         run: git clone --depth 1 --branch '${{ needs.config.outputs.desktop_ref }}' '${{ needs.config.outputs.desktop_url }}' sm64coopdx
-      - uses: actions/checkout@v4
-        with:
-          path: pipeline
       - name: 安装依赖
+        run: brew install make mingw-w64 pkg-config glfw coreutils curl
+      - name: 编译 glew
         run: |
-          brew install make mingw-w64 pkg-config glfw coreutils curl
-          git clone -b 2.2.0 --depth 1 https://github.com/nigels-com/glew.git
-          cd glew && make SYSTEM=darwin CC="clang -arch arm64 -mmacosx-version-min=11" \
-            GLEW_PREFIX=/opt/homebrew GLEW_DEST=/opt/homebrew MACOSX_DEPLOYMENT_TARGET=11
-          make install SYSTEM=darwin CC="clang -arch arm64 -mmacosx-version-min=11" \
-            GLEW_PREFIX=/opt/homebrew GLEW_DEST=/opt/homebrew MACOSX_DEPLOYMENT_TARGET=11
-          cd ..
-          curl -LSs https://www.libsdl.org/release/SDL2-2.30.9.tar.gz | tar -xz
-          cd SDL2-2.30.9 && MACOSX_DEPLOYMENT_TARGET=11 ./configure --prefix=/opt/homebrew --host=arm-apple-darwin
-          make -j$(sysctl -n hw.ncpu) && make install
-          cd ..
+          export MACOSX_DEPLOYMENT_TARGET=11
+          curl -L -o glew.tar.gz https://github.com/nigels-com/glew/releases/download/glew-2.2.0/glew-2.2.0.tgz
+          tar -xzf glew.tar.gz
+          cd glew-2.2.0
+          make SYSTEM=darwin CC="clang -arch arm64 -mmacosx-version-min=11" GLEW_PREFIX=/opt/homebrew GLEW_DEST=/opt/homebrew
+          make install GLEW_PREFIX=/opt/homebrew GLEW_DEST=/opt/homebrew
+      - name: 编译 SDL2
+        run: |
+          curl -L -o SDL2.tar.gz https://github.com/libsdl-org/SDL/releases/download/release-2.30.9/SDL2-2.30.9.tar.gz
+          tar -xzf SDL2.tar.gz
+          cd SDL2-2.30.9
+          ./configure --prefix=/opt/homebrew CC="clang -arch arm64 -mmacosx-version-min=11"
+          make -j$(sysctl -n hw.ncpu)
+          make install
       - name: 安装 djui_modern
         if: env.USE_DJUI_MODERN == 'true'
         working-directory: sm64coopdx
         run: |
-          curl -LSs '${{ needs.config.outputs.djui_modern_url }}/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh' \
-            | bash -s '${{ needs.config.outputs.djui_modern_ref }}'
+          install_url='${{ needs.config.outputs.djui_modern_install_base }}'
+          case "$install_url" in
+            *raw.githubusercontent.com/*) curl -LSs "$install_url" | bash -s '${{ needs.config.outputs.djui_modern_ref }}' ;;
+            *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh" | bash -s '${{ needs.config.outputs.djui_modern_ref }}' ;;
+          esac
       - name: 安装 sm64iquedx
         if: env.USE_SM64IQUEDX == 'true'
         working-directory: sm64coopdx
         run: |
-          curl -LSs '${{ needs.config.outputs.sm64iquedx_url }}/raw/refs/heads/${{ needs.config.outputs.sm64iquedx_ref }}/install.sh' \
-            | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}'
+          install_url='${{ needs.config.outputs.sm64iquedx_install_base }}'
+          iq_extra=()
+          [ "$USE_DJUI_MODERN" = 'true' ] && iq_extra+=(--djui_modern)
+          case "$install_url" in
+            *raw.githubusercontent.com/*) curl -LSs "$install_url" | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' "${iq_extra[@]}" ;;
+            *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.sm64iquedx_ref }}/install.sh" | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' "${iq_extra[@]}" ;;
+          esac
       - name: 编译
         working-directory: sm64coopdx
         run: |
@@ -448,12 +506,18 @@ jobs:
         run: zip -r sm64coopdx_macOS_ARM_${{ needs.config.outputs.suffix }}.zip sm64coopdx.app
       - name: 安装 Velopack
         run: |
-          dotnet tool install -g vpk --version '${{ needs.config.outputs.vpk_version }}' || dotnet tool update -g vpk --version '${{ needs.config.outputs.vpk_version }}'
+          vpk_version='${{ needs.config.outputs.vpk_version }}'
+          if [ -n "$vpk_version" ] && [ "$vpk_version" != 'latest' ]; then
+            dotnet tool install -g vpk --version "$vpk_version" || dotnet tool update -g vpk --version "$vpk_version"
+          else
+            dotnet tool install -g vpk || dotnet tool update -g vpk
+          fi
           echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
       - name: Velopack 打包（macOS pkg）
         working-directory: sm64coopdx
         run: |
           set -euo pipefail
+          printf '%s\n' '${{ needs.config.outputs.release_notes_text }}' > '${{ needs.config.outputs.release_notes_file }}'
           packdir=$(mktemp -d)
           python3 - "$packdir" '${{ needs.config.outputs.osx_include }}' <<'PY'
           import json, os, shutil, sys
@@ -467,11 +531,12 @@ jobs:
           exclude='${{ needs.config.outputs.osx_exclude }}'
           exargs=()
           while IFS= read -r pat; do [ -n "$pat" ] && exargs+=(--exclude "$pat"); done < <(python3 -c 'import json,sys; print("\n".join(json.loads(sys.argv[1])))' "$exclude")
+          [ -n '${{ needs.config.outputs.macos_icon }}' ] && exargs+=(--icon '${{ needs.config.outputs.macos_icon }}')
           vpk osx pack -u '${{ needs.config.outputs.pack_id }}' -v '${{ needs.config.outputs.pack_version }}' \
             -p "$packdir" -o '${{ needs.config.outputs.output_dir }}/macos-arm' \
             -t '${{ needs.config.outputs.pack_title }}' -a '${{ needs.config.outputs.pack_authors }}' \
             -r '${{ needs.config.outputs.osx_runtime }}' -c '${{ needs.config.outputs.osx_channel }}' \
-            -e '${{ needs.config.outputs.osx_main_exe }}' -n '${{ needs.config.outputs.release_notes }}' \
+            -e '${{ needs.config.outputs.osx_main_exe }}' -n '${{ needs.config.outputs.release_notes_file }}' \
             --bundleId '${{ needs.config.outputs.osx_bundle_id }}' \
             "${exargs[@]}"
       - uses: actions/upload-artifact@v4
@@ -486,40 +551,51 @@ jobs:
     name: macOS Intel
     needs: config
     runs-on: macos-15-intel
-    if: ${{ (github.event_name != 'push' || contains(github.event.head_commit.message, '[build]')) && github.event.pull_request.draft == false }}
+    if: ${{ needs.config.result == 'success' && (github.event_name != 'push' || contains(github.event.head_commit.message, '[build]')) && github.event.pull_request.draft == false }}
     steps:
       - name: Clone 上游
         run: git clone --depth 1 --branch '${{ needs.config.outputs.desktop_ref }}' '${{ needs.config.outputs.desktop_url }}' sm64coopdx
-      - uses: actions/checkout@v4
-        with:
-          path: pipeline
       - name: 安装依赖
         run: |
           brew install make mingw-w64 pkg-config glfw coreutils curl
           brew install gcc@9 || true
           brew postinstall gcc@9 || true
-          git clone -b 2.2.0 --depth 1 https://github.com/nigels-com/glew.git
-          cd glew && make SYSTEM=darwin CC="clang -arch x86_64 -mmacosx-version-min=10.15" \
-            GLEW_PREFIX=/usr/local GLEW_DEST=/usr/local MACOSX_DEPLOYMENT_TARGET=10.15
-          make install SYSTEM=darwin CC="clang -arch x86_64 -mmacosx-version-min=10.15" \
-            GLEW_PREFIX=/usr/local GLEW_DEST=/usr/local MACOSX_DEPLOYMENT_TARGET=10.15
-          cd ..
-          curl -LSs https://www.libsdl.org/release/SDL2-2.30.9.tar.gz | tar -xz
-          cd SDL2-2.30.9 && MACOSX_DEPLOYMENT_TARGET=10.15 ./configure --prefix=/usr/local
-          make -j$(sysctl -n hw.ncpu) && make install
-          cd ..
+      - name: 编译 glew
+        run: |
+          export MACOSX_DEPLOYMENT_TARGET=10.15
+          curl -L -o glew.tar.gz https://github.com/nigels-com/glew/releases/download/glew-2.2.0/glew-2.2.0.tgz
+          tar -xzf glew.tar.gz
+          cd glew-2.2.0
+          make SYSTEM=darwin CC="clang -arch x86_64 -mmacosx-version-min=10.15"
+          make install
+      - name: 编译 SDL2
+        run: |
+          curl -L -o SDL2.tar.gz https://github.com/libsdl-org/SDL/releases/download/release-2.30.9/SDL2-2.30.9.tar.gz
+          tar -xzf SDL2.tar.gz
+          cd SDL2-2.30.9
+          ./configure --prefix=/usr/local CC="clang -arch x86_64 -mmacosx-version-min=10.15"
+          make -j$(sysctl -n hw.ncpu)
+          make install
       - name: 安装 djui_modern
         if: env.USE_DJUI_MODERN == 'true'
         working-directory: sm64coopdx
         run: |
-          curl -LSs '${{ needs.config.outputs.djui_modern_url }}/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh' \
-            | bash -s '${{ needs.config.outputs.djui_modern_ref }}'
+          install_url='${{ needs.config.outputs.djui_modern_install_base }}'
+          case "$install_url" in
+            *raw.githubusercontent.com/*) curl -LSs "$install_url" | bash -s '${{ needs.config.outputs.djui_modern_ref }}' ;;
+            *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh" | bash -s '${{ needs.config.outputs.djui_modern_ref }}' ;;
+          esac
       - name: 安装 sm64iquedx
         if: env.USE_SM64IQUEDX == 'true'
         working-directory: sm64coopdx
         run: |
-          curl -LSs '${{ needs.config.outputs.sm64iquedx_url }}/raw/refs/heads/${{ needs.config.outputs.sm64iquedx_ref }}/install.sh' \
-            | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}'
+          install_url='${{ needs.config.outputs.sm64iquedx_install_base }}'
+          iq_extra=()
+          [ "$USE_DJUI_MODERN" = 'true' ] && iq_extra+=(--djui_modern)
+          case "$install_url" in
+            *raw.githubusercontent.com/*) curl -LSs "$install_url" | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' "${iq_extra[@]}" ;;
+            *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.sm64iquedx_ref }}/install.sh" | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' "${iq_extra[@]}" ;;
+          esac
       - name: 编译
         working-directory: sm64coopdx
         run: gmake OSX_BUILD=1 -j$(sysctl -n hw.ncpu)
@@ -536,12 +612,18 @@ jobs:
         run: zip -r sm64coopdx_macOS_Intel_${{ needs.config.outputs.suffix }}.zip sm64coopdx.app
       - name: 安装 Velopack
         run: |
-          dotnet tool install -g vpk --version '${{ needs.config.outputs.vpk_version }}' || dotnet tool update -g vpk --version '${{ needs.config.outputs.vpk_version }}'
+          vpk_version='${{ needs.config.outputs.vpk_version }}'
+          if [ -n "$vpk_version" ] && [ "$vpk_version" != 'latest' ]; then
+            dotnet tool install -g vpk --version "$vpk_version" || dotnet tool update -g vpk --version "$vpk_version"
+          else
+            dotnet tool install -g vpk || dotnet tool update -g vpk
+          fi
           echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
       - name: Velopack 打包（macOS pkg）
         working-directory: sm64coopdx
         run: |
           set -euo pipefail
+          printf '%s\n' '${{ needs.config.outputs.release_notes_text }}' > '${{ needs.config.outputs.release_notes_file }}'
           packdir=$(mktemp -d)
           python3 - "$packdir" '${{ needs.config.outputs.osx_include }}' <<'PY'
           import json, os, shutil, sys
@@ -555,11 +637,12 @@ jobs:
           exclude='${{ needs.config.outputs.osx_exclude }}'
           exargs=()
           while IFS= read -r pat; do [ -n "$pat" ] && exargs+=(--exclude "$pat"); done < <(python3 -c 'import json,sys; print("\n".join(json.loads(sys.argv[1])))' "$exclude")
+          [ -n '${{ needs.config.outputs.macos_icon }}' ] && exargs+=(--icon '${{ needs.config.outputs.macos_icon }}')
           vpk osx pack -u '${{ needs.config.outputs.pack_id }}' -v '${{ needs.config.outputs.pack_version }}' \
             -p "$packdir" -o '${{ needs.config.outputs.output_dir }}/macos-intel' \
             -t '${{ needs.config.outputs.pack_title }}' -a '${{ needs.config.outputs.pack_authors }}' \
             -r '${{ needs.config.outputs.osx_runtime }}' -c '${{ needs.config.outputs.osx_channel }}' \
-            -e '${{ needs.config.outputs.osx_main_exe }}' -n '${{ needs.config.outputs.release_notes }}' \
+            -e '${{ needs.config.outputs.osx_main_exe }}' -n '${{ needs.config.outputs.release_notes_file }}' \
             --bundleId '${{ needs.config.outputs.osx_bundle_id }}' \
             "${exargs[@]}"
       - uses: actions/upload-artifact@v4
@@ -574,13 +657,10 @@ jobs:
     name: Android
     needs: config
     runs-on: ubuntu-22.04
-    if: ${{ (github.event_name != 'push' || contains(github.event.head_commit.message, '[build]')) && github.event.pull_request.draft == false }}
+    if: ${{ needs.config.result == 'success' && (github.event_name != 'push' || contains(github.event.head_commit.message, '[build]')) && github.event.pull_request.draft == false }}
     steps:
       - name: Clone 上游
         run: git clone --depth 1 --branch '${{ needs.config.outputs.android_ref }}' '${{ needs.config.outputs.android_url }}' sm64coopdx
-      - uses: actions/checkout@v4
-        with:
-          path: pipeline
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -601,14 +681,22 @@ jobs:
         if: env.USE_DJUI_MODERN == 'true'
         working-directory: sm64coopdx
         run: |
-          curl -LSs '${{ needs.config.outputs.djui_modern_url }}/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh' \
-            | bash -s '${{ needs.config.outputs.djui_modern_ref }}' --android
+          install_url='${{ needs.config.outputs.djui_modern_install_base }}'
+          case "$install_url" in
+            *raw.githubusercontent.com/*) curl -LSs "$install_url" | bash -s '${{ needs.config.outputs.djui_modern_ref }}' --android ;;
+            *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh" | bash -s '${{ needs.config.outputs.djui_modern_ref }}' --android ;;
+          esac --android
       - name: 安装 sm64iquedx
         if: env.USE_SM64IQUEDX == 'true'
         working-directory: sm64coopdx
         run: |
-          curl -LSs '${{ needs.config.outputs.sm64iquedx_url }}/raw/refs/heads/${{ needs.config.outputs.sm64iquedx_ref }}/install.sh' \
-            | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' --android
+          install_url='${{ needs.config.outputs.sm64iquedx_install_base }}'
+          iq_extra=(--android)
+          [ "$USE_DJUI_MODERN" = 'true' ] && iq_extra+=(--djui_modern)
+          case "$install_url" in
+            *raw.githubusercontent.com/*) curl -LSs "$install_url" | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' "${iq_extra[@]}" ;;
+            *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.sm64iquedx_ref }}/install.sh" | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' "${iq_extra[@]}" ;;
+          esac --android
       - name: 编译与签名
         working-directory: sm64coopdx
         run: |
@@ -644,7 +732,19 @@ jobs:
       - build-macos-intel
       - build-android
     runs-on: ubuntu-22.04
-    if: ${{ env.DO_PUBLISH == 'true' }}
+    permissions:
+      contents: write
+    if: >-
+      ${{
+        inputs.publish == true &&
+        !cancelled() &&
+        needs.build-linux.result == 'success' &&
+        needs.build-steamos.result == 'success' &&
+        needs.build-windows.result == 'success' &&
+        needs.build-macos-arm.result == 'success' &&
+        needs.build-macos-intel.result == 'success' &&
+        needs.build-android.result == 'success'
+      }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -661,7 +761,7 @@ jobs:
           ls -lh release
           gh release create "$TAG" release/* \
             --title "$TAG" \
-            --notes '${{ needs.config.outputs.release_notes }}' \
+            --notes '${{ needs.config.outputs.release_notes_text }}' \
             --draft='${{ needs.config.outputs.release_draft }}' \
             --prerelease='${{ needs.config.outputs.release_prerelease }}' || \
           gh release upload "$TAG" release/* --clobber
