@@ -135,6 +135,7 @@ jobs:
       release_draft: ${{ steps.cfg.outputs.release_draft }}
       release_prerelease: ${{ steps.cfg.outputs.release_prerelease }}
       vpk_version: ${{ steps.cfg.outputs.vpk_version }}
+      dotnet_version: ${{ steps.cfg.outputs.dotnet_version }}
       suffix: ${{ steps.cfg.outputs.suffix }}
     steps:
       - uses: actions/checkout@v4
@@ -232,6 +233,7 @@ jobs:
           emit release_draft "$(get release.draft)"
           emit release_prerelease "$(get release.prerelease)"
           emit vpk_version "$(get velopack.vpkVersion)"
+          emit dotnet_version "$(get velopack.dotnetVersion)"
           sfx=vanilla; [ "${IS_CHINESE}" = 'true' ] && sfx=chinese
           dm=off; [ "${USE_DJUI_MODERN}" = 'true' ] && dm=on
           iq=off; [ "${USE_SM64IQUEDX}" = 'true' ] && iq=on

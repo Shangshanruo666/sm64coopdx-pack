@@ -31,7 +31,7 @@
         "coopdx_updater.exe"
       ],
       "exclude": [
-        "*.pdb"
+        ".*\\.pdb"
       ],
       "icon": "res/icon.ico"
     },
@@ -51,7 +51,7 @@
         "coopdx_updater"
       ],
       "exclude": [
-        "*.pdb"
+        ".*\\.pdb"
       ],
       "icon": "res/icon.icon/Assets/icon.png"
     },
@@ -71,7 +71,7 @@
         "coopdx_updater"
       ],
       "exclude": [
-        "*.pdb"
+        ".*\\.pdb"
       ],
       "icon": "res/icon.icon/Assets/icon.png"
     },
@@ -90,7 +90,7 @@
         "sm64coopdx.app"
       ],
       "exclude": [
-        "*.pdb"
+        ".*\\.pdb"
       ],
       "icon": "res/icon.icns"
     },
@@ -105,7 +105,7 @@
         "sm64coopdx.app"
       ],
       "exclude": [
-        "*.pdb"
+        ".*\\.pdb"
       ],
       "icon": "res/icon.icns"
     }
