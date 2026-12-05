@@ -93,9 +93,10 @@ jobs:
       output_dir: ${{ steps.cfg.outputs.output_dir }}
       release_notes_file: ${{ steps.cfg.outputs.release_notes_file }}
       release_notes_text: ${{ steps.cfg.outputs.release_notes_text }}
-      icon: ${{ steps.cfg.outputs.icon }}
+      win_icon: ${{ steps.cfg.outputs.win_icon }}
       linux_icon: ${{ steps.cfg.outputs.linux_icon }}
-      macos_icon: ${{ steps.cfg.outputs.macos_icon }}
+      macos_arm_icon: ${{ steps.cfg.outputs.macos_arm_icon }}
+      macos_intel_icon: ${{ steps.cfg.outputs.macos_intel_icon }}
       win_runtime: ${{ steps.cfg.outputs.win_runtime }}
       win_channel: ${{ steps.cfg.outputs.win_channel }}
       win_msi: ${{ steps.cfg.outputs.win_msi }}
@@ -105,18 +106,31 @@ jobs:
       win_include: ${{ steps.cfg.outputs.win_include }}
       win_exclude: ${{ steps.cfg.outputs.win_exclude }}
       linux_runtime: ${{ steps.cfg.outputs.linux_runtime }}
+      steamos_runtime: ${{ steps.cfg.outputs.steamos_runtime }}
       linux_channel: ${{ steps.cfg.outputs.linux_channel }}
+      steamos_channel: ${{ steps.cfg.outputs.steamos_channel }}
       linux_main_exe: ${{ steps.cfg.outputs.linux_main_exe }}
+      steamos_main_exe: ${{ steps.cfg.outputs.steamos_main_exe }}
       linux_pack_dir: ${{ steps.cfg.outputs.linux_pack_dir }}
+      steamos_pack_dir: ${{ steps.cfg.outputs.steamos_pack_dir }}
       linux_include: ${{ steps.cfg.outputs.linux_include }}
+      steamos_include: ${{ steps.cfg.outputs.steamos_include }}
       linux_exclude: ${{ steps.cfg.outputs.linux_exclude }}
-      osx_runtime: ${{ steps.cfg.outputs.osx_runtime }}
-      osx_channel: ${{ steps.cfg.outputs.osx_channel }}
-      osx_main_exe: ${{ steps.cfg.outputs.osx_main_exe }}
-      osx_bundle_id: ${{ steps.cfg.outputs.osx_bundle_id }}
-      osx_pack_dir: ${{ steps.cfg.outputs.osx_pack_dir }}
-      osx_include: ${{ steps.cfg.outputs.osx_include }}
-      osx_exclude: ${{ steps.cfg.outputs.osx_exclude }}
+      steamos_exclude: ${{ steps.cfg.outputs.steamos_exclude }}
+      osx_arm_runtime: ${{ steps.cfg.outputs.osx_arm_runtime }}
+      osx_arm_channel: ${{ steps.cfg.outputs.osx_arm_channel }}
+      osx_arm_main_exe: ${{ steps.cfg.outputs.osx_arm_main_exe }}
+      osx_arm_bundle_id: ${{ steps.cfg.outputs.osx_arm_bundle_id }}
+      osx_arm_pack_dir: ${{ steps.cfg.outputs.osx_arm_pack_dir }}
+      osx_arm_include: ${{ steps.cfg.outputs.osx_arm_include }}
+      osx_arm_exclude: ${{ steps.cfg.outputs.osx_arm_exclude }}
+      osx_intel_runtime: ${{ steps.cfg.outputs.osx_intel_runtime }}
+      osx_intel_channel: ${{ steps.cfg.outputs.osx_intel_channel }}
+      osx_intel_main_exe: ${{ steps.cfg.outputs.osx_intel_main_exe }}
+      osx_intel_bundle_id: ${{ steps.cfg.outputs.osx_intel_bundle_id }}
+      osx_intel_pack_dir: ${{ steps.cfg.outputs.osx_intel_pack_dir }}
+      osx_intel_include: ${{ steps.cfg.outputs.osx_intel_include }}
+      osx_intel_exclude: ${{ steps.cfg.outputs.osx_intel_exclude }}
       release_tag_prefix: ${{ steps.cfg.outputs.release_tag_prefix }}
       release_draft: ${{ steps.cfg.outputs.release_draft }}
       release_prerelease: ${{ steps.cfg.outputs.release_prerelease }}
@@ -177,9 +191,15 @@ jobs:
           emit output_dir "$(get velopack.outputDir)"
           emit release_notes_file "$(get velopack.releaseNotesFile)"
           emit release_notes_text "$(get velopack.releaseNotesText)"
-          emit icon "$(get velopack.icon)"
-          emit linux_icon "$(get velopack.linuxIcon)"
-          emit macos_icon "$(get velopack.macosIcon)"
+          emit win_icon "$(get velopack.windows.icon)"
+          emit linux_icon "$(get velopack.linux.icon)"
+          emit steamos_icon "$(get velopack.steamos.icon)"
+          emit steamos_runtime "$(get velopack.steamos.runtime)"
+          emit steamos_channel "$(get velopack.steamos.channel)"
+          emit steamos_main_exe "$(get velopack.steamos.mainExe)"
+          emit steamos_pack_dir "$(get velopack.steamos.packDir)"
+          emit steamos_include "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"]["steamos"]["include"]))' "$cfg")"
+          emit steamos_exclude "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"]["steamos"]["exclude"]))' "$cfg")"
           emit win_runtime "$(get velopack.windows.runtime)"
           emit win_channel "$(get velopack.windows.channel)"
           emit win_msi "$(get velopack.windows.msi)"
@@ -194,13 +214,20 @@ jobs:
           emit linux_pack_dir "$(get velopack.linux.packDir)"
           emit linux_include "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"]["linux"]["include"]))' "$cfg")"
           emit linux_exclude "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"]["linux"]["exclude"]))' "$cfg")"
-          emit osx_runtime "$(get velopack.macos.runtime)"
-          emit osx_channel "$(get velopack.macos.channel)"
-          emit osx_main_exe "$(get velopack.macos.mainExe)"
-          emit osx_bundle_id "$(get velopack.macos.bundleId)"
-          emit osx_pack_dir "$(get velopack.macos.packDir)"
-          emit osx_include "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"]["macos"]["include"]))' "$cfg")"
-          emit osx_exclude "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"]["macos"]["exclude"]))' "$cfg")"
+          emit macos_arm_icon "$(get velopack.macos-arm.icon)"
+          emit macos_intel_icon "$(get velopack.macos-intel.icon)"
+          for arch in arm intel; do
+            key="macos-$arch"
+            emit "osx_${arch}_runtime" "$(get "velopack.$key.runtime")"
+            emit "osx_${arch}_channel" "$(get "velopack.$key.channel")"
+            emit "osx_${arch}_main_exe" "$(get "velopack.$key.mainExe")"
+            emit "osx_${arch}_bundle_id" "$(get "velopack.$key.bundleId")"
+            emit "osx_${arch}_pack_dir" "$(get "velopack.$key.packDir")"
+            emit "osx_${arch}_include" "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"][sys.argv[2]]["include"]))' "$cfg" "$key")"
+            emit "osx_${arch}_exclude" "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"][sys.argv[2]]["exclude"]))' "$cfg" "$key")"
+          done
+          emit macos_arm_channel "$(get velopack.macos-arm.channel)"
+          emit macos_intel_channel "$(get velopack.macos-intel.channel)"
           emit release_tag_prefix "$(get release.tagPrefix)"
           emit release_draft "$(get release.draft)"
           emit release_prerelease "$(get release.prerelease)"
@@ -339,10 +366,46 @@ jobs:
       - name: 打包 zip
         working-directory: sm64coopdx/build/us_pc
         run: zip -r sm64coopdx_SteamOS_${{ needs.config.outputs.suffix }}.zip dynos lang mods palettes libdiscord_game_sdk.so sm64coopdx coopdx_updater
+      - name: 安装 Velopack
+        run: |
+          vpk_version='${{ needs.config.outputs.vpk_version }}'
+          if [ -n "$vpk_version" ] && [ "$vpk_version" != 'latest' ]; then
+            dotnet tool install -g vpk --version "$vpk_version" || dotnet tool update -g vpk --version "$vpk_version"
+          else
+            dotnet tool install -g vpk || dotnet tool update -g vpk
+          fi
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+      - name: Velopack 打包（Linux AppImage）
+        working-directory: sm64coopdx
+        run: |
+          set -euo pipefail
+          printf '%s\n' '${{ needs.config.outputs.release_notes_text }}' > '${{ needs.config.outputs.release_notes_file }}'
+          packdir=$(mktemp -d)
+          python3 - "$packdir" '${{ needs.config.outputs.steamos_include }}' <<'PY'
+          import json, os, shutil, sys
+          dst, include = sys.argv[1], json.loads(sys.argv[2])
+          for name in include:
+              src = os.path.join('build/us_pc', name)
+              if os.path.isdir(src): shutil.copytree(src, os.path.join(dst, name), dirs_exist_ok=True)
+              elif os.path.isfile(src): shutil.copy2(src, os.path.join(dst, name))
+              else: print('::warning::缺少打包内容: ' + src)
+          PY
+          exclude='${{ needs.config.outputs.steamos_exclude }}'
+          exargs=()
+          while IFS= read -r pat; do [ -n "$pat" ] && exargs+=(--exclude "$pat"); done < <(python3 -c 'import json,sys; print("\n".join(json.loads(sys.argv[1])))' "$exclude")
+          [ -n '${{ needs.config.outputs.steamos_icon }}' ] && exargs+=(--icon '${{ needs.config.outputs.steamos_icon }}')
+          vpk linux pack -u '${{ needs.config.outputs.pack_id }}' -v '${{ needs.config.outputs.pack_version }}' \
+            -p "$packdir" -o '${{ needs.config.outputs.output_dir }}/steamos' \
+            -t '${{ needs.config.outputs.pack_title }}' -a '${{ needs.config.outputs.pack_authors }}' \
+            -r '${{ needs.config.outputs.steamos_runtime }}' -c '${{ needs.config.outputs.steamos_channel }}' \
+            -e '${{ needs.config.outputs.steamos_main_exe }}' -n '${{ needs.config.outputs.release_notes_file }}' \
+            "${exargs[@]}"
       - uses: actions/upload-artifact@v4
         with:
           name: steamos-${{ needs.config.outputs.suffix }}
-          path: sm64coopdx/build/us_pc/*.zip
+          path: |
+            sm64coopdx/build/us_pc/*.zip
+            sm64coopdx/${{ needs.config.outputs.output_dir }}/steamos/*
           retention-days: 1
 
   build-windows:
@@ -350,11 +413,12 @@ jobs:
     needs: config
     runs-on: windows-latest
     if: ${{ needs.config.result == 'success' && (github.event_name != 'push' || contains(github.event.head_commit.message, '[build]')) && github.event.pull_request.draft == false }}
-    defaults:
-      run:
-        shell: msys2 {0}
+    env:
+      MSYSTEM: MINGW64
+      CHERE_INVOKING: '1'
     steps:
       - name: Clone 上游
+        shell: bash
         run: git clone --depth 1 --branch '${{ needs.config.outputs.desktop_ref }}' '${{ needs.config.outputs.desktop_url }}' sm64coopdx
       - name: 安装 MSYS2 工具链
         uses: msys2/setup-msys2@v2
@@ -367,6 +431,7 @@ jobs:
       - name: 安装 djui_modern
         if: env.USE_DJUI_MODERN == 'true'
         working-directory: sm64coopdx
+        shell: msys2 {0}
         run: |
           install_url='${{ needs.config.outputs.djui_modern_install_base }}'
           case "$install_url" in
@@ -376,6 +441,7 @@ jobs:
       - name: 安装 sm64iquedx
         if: env.USE_SM64IQUEDX == 'true'
         working-directory: sm64coopdx
+        shell: msys2 {0}
         run: |
           install_url='${{ needs.config.outputs.sm64iquedx_install_base }}'
           iq_extra=()
@@ -386,16 +452,20 @@ jobs:
           esac
       - name: 编译
         working-directory: sm64coopdx
+        shell: msys2 {0}
         run: make -j$(nproc)
       - name: 二进制哈希
         working-directory: sm64coopdx
+        shell: msys2 {0}
         run: |
           cd tools && g++ -std=c++17 -o hash_file hash_file.cpp
           echo "::notice ::$(./hash_file ../build/us_pc/sm64coopdx.exe)"
       - name: 打包 zip
         working-directory: sm64coopdx/build/us_pc
+        shell: msys2 {0}
         run: zip -r sm64coopdx_Windows_${{ needs.config.outputs.suffix }}.zip dynos lang mods palettes coop.map discord_game_sdk.dll sm64coopdx.exe coopdx_updater.exe
       - name: 安装 Velopack
+        shell: msys2 {0}
         run: |
           vpk_version='${{ needs.config.outputs.vpk_version }}'
           if [ -n "$vpk_version" ] && [ "$vpk_version" != 'latest' ]; then
@@ -407,6 +477,7 @@ jobs:
           echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
       - name: Velopack 打包（Setup.exe + MSI）
         working-directory: sm64coopdx
+        shell: msys2 {0}
         run: |
           set -euo pipefail
           printf '%s\n' '${{ needs.config.outputs.release_notes_text }}' > '${{ needs.config.outputs.release_notes_file }}'
@@ -430,7 +501,7 @@ jobs:
             -t '${{ needs.config.outputs.pack_title }}' -a '${{ needs.config.outputs.pack_authors }}' \
             -r '${{ needs.config.outputs.win_runtime }}' -c '${{ needs.config.outputs.win_channel }}' \
             -e '${{ needs.config.outputs.win_main_exe }}' -n '${{ needs.config.outputs.release_notes_file }}' \
-            --icon '${{ needs.config.outputs.icon }}' \
+            --icon '${{ needs.config.outputs.win_icon }}' \
             --instLocation '${{ needs.config.outputs.win_inst_location }}' \
             --skipVeloAppCheck \
             "${msiflags[@]}" "${exargs[@]}"
@@ -519,7 +590,7 @@ jobs:
           set -euo pipefail
           printf '%s\n' '${{ needs.config.outputs.release_notes_text }}' > '${{ needs.config.outputs.release_notes_file }}'
           packdir=$(mktemp -d)
-          python3 - "$packdir" '${{ needs.config.outputs.osx_include }}' <<'PY'
+          python3 - "$packdir" '${{ needs.config.outputs.osx_arm_include }}' <<'PY'
           import json, os, shutil, sys
           dst, include = sys.argv[1], json.loads(sys.argv[2])
           for name in include:
@@ -528,16 +599,16 @@ jobs:
               elif os.path.isfile(src): shutil.copy2(src, os.path.join(dst, name))
               else: print('::warning::缺少打包内容: ' + src)
           PY
-          exclude='${{ needs.config.outputs.osx_exclude }}'
+          exclude='${{ needs.config.outputs.osx_arm_exclude }}'
           exargs=()
           while IFS= read -r pat; do [ -n "$pat" ] && exargs+=(--exclude "$pat"); done < <(python3 -c 'import json,sys; print("\n".join(json.loads(sys.argv[1])))' "$exclude")
-          [ -n '${{ needs.config.outputs.macos_icon }}' ] && exargs+=(--icon '${{ needs.config.outputs.macos_icon }}')
+          [ -n '${{ needs.config.outputs.macos_arm_icon }}' ] && exargs+=(--icon '${{ needs.config.outputs.macos_arm_icon }}')
           vpk osx pack -u '${{ needs.config.outputs.pack_id }}' -v '${{ needs.config.outputs.pack_version }}' \
             -p "$packdir" -o '${{ needs.config.outputs.output_dir }}/macos-arm' \
             -t '${{ needs.config.outputs.pack_title }}' -a '${{ needs.config.outputs.pack_authors }}' \
-            -r '${{ needs.config.outputs.osx_runtime }}' -c '${{ needs.config.outputs.osx_channel }}' \
-            -e '${{ needs.config.outputs.osx_main_exe }}' -n '${{ needs.config.outputs.release_notes_file }}' \
-            --bundleId '${{ needs.config.outputs.osx_bundle_id }}' \
+            -r '${{ needs.config.outputs.osx_arm_runtime }}' -c '${{ needs.config.outputs.osx_arm_channel }}' \
+            -e '${{ needs.config.outputs.osx_arm_main_exe }}' -n '${{ needs.config.outputs.release_notes_file }}' \
+            --bundleId '${{ needs.config.outputs.osx_arm_bundle_id }}' \
             "${exargs[@]}"
       - uses: actions/upload-artifact@v4
         with:
@@ -625,7 +696,7 @@ jobs:
           set -euo pipefail
           printf '%s\n' '${{ needs.config.outputs.release_notes_text }}' > '${{ needs.config.outputs.release_notes_file }}'
           packdir=$(mktemp -d)
-          python3 - "$packdir" '${{ needs.config.outputs.osx_include }}' <<'PY'
+          python3 - "$packdir" '${{ needs.config.outputs.osx_intel_include }}' <<'PY'
           import json, os, shutil, sys
           dst, include = sys.argv[1], json.loads(sys.argv[2])
           for name in include:
@@ -634,16 +705,16 @@ jobs:
               elif os.path.isfile(src): shutil.copy2(src, os.path.join(dst, name))
               else: print('::warning::缺少打包内容: ' + src)
           PY
-          exclude='${{ needs.config.outputs.osx_exclude }}'
+          exclude='${{ needs.config.outputs.osx_intel_exclude }}'
           exargs=()
           while IFS= read -r pat; do [ -n "$pat" ] && exargs+=(--exclude "$pat"); done < <(python3 -c 'import json,sys; print("\n".join(json.loads(sys.argv[1])))' "$exclude")
-          [ -n '${{ needs.config.outputs.macos_icon }}' ] && exargs+=(--icon '${{ needs.config.outputs.macos_icon }}')
+          [ -n '${{ needs.config.outputs.macos_intel_icon }}' ] && exargs+=(--icon '${{ needs.config.outputs.macos_intel_icon }}')
           vpk osx pack -u '${{ needs.config.outputs.pack_id }}' -v '${{ needs.config.outputs.pack_version }}' \
             -p "$packdir" -o '${{ needs.config.outputs.output_dir }}/macos-intel' \
             -t '${{ needs.config.outputs.pack_title }}' -a '${{ needs.config.outputs.pack_authors }}' \
-            -r '${{ needs.config.outputs.osx_runtime }}' -c '${{ needs.config.outputs.osx_channel }}' \
-            -e '${{ needs.config.outputs.osx_main_exe }}' -n '${{ needs.config.outputs.release_notes_file }}' \
-            --bundleId '${{ needs.config.outputs.osx_bundle_id }}' \
+            -r '${{ needs.config.outputs.osx_intel_runtime }}' -c '${{ needs.config.outputs.osx_intel_channel }}' \
+            -e '${{ needs.config.outputs.osx_intel_main_exe }}' -n '${{ needs.config.outputs.release_notes_file }}' \
+            --bundleId '${{ needs.config.outputs.osx_intel_bundle_id }}' \
             "${exargs[@]}"
       - uses: actions/upload-artifact@v4
         with:
@@ -685,7 +756,7 @@ jobs:
           case "$install_url" in
             *raw.githubusercontent.com/*) curl -LSs "$install_url" | bash -s '${{ needs.config.outputs.djui_modern_ref }}' --android ;;
             *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh" | bash -s '${{ needs.config.outputs.djui_modern_ref }}' --android ;;
-          esac --android
+          esac
       - name: 安装 sm64iquedx
         if: env.USE_SM64IQUEDX == 'true'
         working-directory: sm64coopdx
@@ -696,7 +767,7 @@ jobs:
           case "$install_url" in
             *raw.githubusercontent.com/*) curl -LSs "$install_url" | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' "${iq_extra[@]}" ;;
             *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.sm64iquedx_ref }}/install.sh" | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' "${iq_extra[@]}" ;;
-          esac --android
+          esac
       - name: 编译与签名
         working-directory: sm64coopdx
         run: |

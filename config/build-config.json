@@ -3,18 +3,15 @@
   "comment": "本文件只保存 Velopack 打包参数。上游仓库、模块仓库与分支写在 workflow 中，可通过 workflow_dispatch 覆盖。",
   "velopack": {
     "dotnetVersion": "8.0.x",
-    "vpkVersion": "0.5.0",
+    "vpkVersion": "1.2.161",
     "comment_vpkVersion": "要更新到新版，改这里即可；留空表示安装最新版。",
-    "packId": "sm64coopdx",
-    "packTitle": "Super Mario 64 Coop Deluxe",
-    "packAuthors": "sm64coopdx community",
-    "packVersion": "1.0.0",
+    "packId": "shangshanruo666.sm64coopdxcnsv",
+    "packTitle": "超级马力欧64 CoopDX",
+    "packAuthors": "Shangshanruo666",
+    "packVersion": "1.5.1-cn.1.1.0",
     "outputDir": "VelopackReleases",
     "releaseNotesFile": "RELEASE_NOTES.md",
     "releaseNotesText": "Built from GitHub Actions",
-    "icon": "res/icon.ico",
-    "linuxIcon": "",
-    "macosIcon": "",
     "windows": {
       "enabled": true,
       "runtime": "win-x64",
@@ -35,7 +32,8 @@
       ],
       "exclude": [
         "*.pdb"
-      ]
+      ],
+      "icon": "res/icon.ico"
     },
     "linux": {
       "enabled": true,
@@ -54,12 +52,37 @@
       ],
       "exclude": [
         "*.pdb"
-      ]
+      ],
+      "icon": "res/icon.icon/Assets/icon.png"
     },
-    "macos": {
+    "steamos": {
+      "enabled": true,
+      "runtime": "linux-x64",
+      "channel": "steamos",
+      "mainExe": "sm64coopdx",
+      "packDir": "build/us_pc",
+      "include": [
+        "dynos",
+        "lang",
+        "mods",
+        "palettes",
+        "libdiscord_game_sdk.so",
+        "sm64coopdx",
+        "coopdx_updater"
+      ],
+      "exclude": [
+        "*.pdb"
+      ],
+      "icon": "res/icon.icon/Assets/icon.png"
+    },
+    "android": {
+      "enabled": false,
+      "comment": "Android 只出 apk，不用 Velopack。"
+    },
+    "macos-arm": {
       "enabled": true,
       "runtime": "osx-arm64",
-      "channel": "osx",
+      "channel": "osx-arm64",
       "mainExe": "sm64coopdx.app/Contents/MacOS/sm64coopdx",
       "bundleId": "com.sm64coopdx.game",
       "packDir": "build/us_pc",
@@ -68,11 +91,23 @@
       ],
       "exclude": [
         "*.pdb"
-      ]
+      ],
+      "icon": "res/icon.icns"
     },
-    "android": {
-      "enabled": false,
-      "comment": "Android 只出 apk，不用 Velopack。"
+    "macos-intel": {
+      "enabled": true,
+      "runtime": "osx-x64",
+      "channel": "osx-x64",
+      "mainExe": "sm64coopdx.app/Contents/MacOS/sm64coopdx",
+      "bundleId": "com.sm64coopdx.game",
+      "packDir": "build/us_pc",
+      "include": [
+        "sm64coopdx.app"
+      ],
+      "exclude": [
+        "*.pdb"
+      ],
+      "icon": "res/icon.icns"
     }
   },
   "release": {
