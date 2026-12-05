@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "comment": "本文件只保存 Velopack 打包参数。上游仓库、模块仓库与分支写在 workflow 中，可通过 workflow_dispatch 覆盖。",
   "velopack": {
-    "dotnetVersion": "8.0.x",
+    "dotnetVersion": "10.0.x",
     "vpkVersion": "1.2.161",
     "comment_vpkVersion": "要更新到新版，改这里即可；留空表示安装最新版。",
     "packId": "shangshanruo666.sm64coopdxcnsv",

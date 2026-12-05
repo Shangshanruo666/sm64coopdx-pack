@@ -283,7 +283,13 @@ jobs:
       - name: 打包 zip
         working-directory: sm64coopdx/build/us_pc
         run: zip -r sm64coopdx_Linux_${{ needs.config.outputs.suffix }}.zip dynos lang mods palettes libdiscord_game_sdk.so sm64coopdx coopdx_updater
+      - name: 安装 .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '${{ needs.config.outputs.dotnet_version }}'
+
       - name: 安装 Velopack
+        shell: bash
         run: |
           vpk_version='${{ needs.config.outputs.vpk_version }}'
           if [ -n "$vpk_version" ] && [ "$vpk_version" != 'latest' ]; then
@@ -296,6 +302,7 @@ jobs:
         working-directory: sm64coopdx
         run: |
           set -euo pipefail
+          export PATH="$HOME/.dotnet/tools:$PATH"
           printf '%s\n' '${{ needs.config.outputs.release_notes_text }}' > '${{ needs.config.outputs.release_notes_file }}'
           packdir=$(mktemp -d)
           python3 - "$packdir" '${{ needs.config.outputs.linux_include }}' <<'PY'
@@ -310,12 +317,12 @@ jobs:
           exclude='${{ needs.config.outputs.linux_exclude }}'
           exargs=()
           while IFS= read -r pat; do [ -n "$pat" ] && exargs+=(--exclude "$pat"); done < <(python3 -c 'import json,sys; print("\n".join(json.loads(sys.argv[1])))' "$exclude")
-          [ -n '${{ needs.config.outputs.linux_icon }}' ] && exargs+=(--icon '${{ needs.config.outputs.linux_icon }}')
-          vpk linux pack -u '${{ needs.config.outputs.pack_id }}' -v '${{ needs.config.outputs.pack_version }}' \
+          [ -n '${{ needs.config.outputs.linux_icon }}' ] && exargs+=(--icon '${{ needs.config.outputs.linux_icon }}') || true
+          vpk pack -u '${{ needs.config.outputs.pack_id }}' -v '${{ needs.config.outputs.pack_version }}' \
             -p "$packdir" -o '${{ needs.config.outputs.output_dir }}/linux' \
-            -t '${{ needs.config.outputs.pack_title }}' -a '${{ needs.config.outputs.pack_authors }}' \
+            --packTitle '${{ needs.config.outputs.pack_title }}' --packAuthors '${{ needs.config.outputs.pack_authors }}' \
             -r '${{ needs.config.outputs.linux_runtime }}' -c '${{ needs.config.outputs.linux_channel }}' \
-            -e '${{ needs.config.outputs.linux_main_exe }}' -n '${{ needs.config.outputs.release_notes_file }}' \
+            -e '${{ needs.config.outputs.linux_main_exe }}' --releaseNotes '${{ needs.config.outputs.release_notes_file }}' \
             "${exargs[@]}"
       - uses: actions/upload-artifact@v4
         with:
@@ -366,7 +373,13 @@ jobs:
       - name: 打包 zip
         working-directory: sm64coopdx/build/us_pc
         run: zip -r sm64coopdx_SteamOS_${{ needs.config.outputs.suffix }}.zip dynos lang mods palettes libdiscord_game_sdk.so sm64coopdx coopdx_updater
+      - name: 安装 .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '${{ needs.config.outputs.dotnet_version }}'
+
       - name: 安装 Velopack
+        shell: bash
         run: |
           vpk_version='${{ needs.config.outputs.vpk_version }}'
           if [ -n "$vpk_version" ] && [ "$vpk_version" != 'latest' ]; then
@@ -379,6 +392,7 @@ jobs:
         working-directory: sm64coopdx
         run: |
           set -euo pipefail
+          export PATH="$HOME/.dotnet/tools:$PATH"
           printf '%s\n' '${{ needs.config.outputs.release_notes_text }}' > '${{ needs.config.outputs.release_notes_file }}'
           packdir=$(mktemp -d)
           python3 - "$packdir" '${{ needs.config.outputs.steamos_include }}' <<'PY'
@@ -393,12 +407,12 @@ jobs:
           exclude='${{ needs.config.outputs.steamos_exclude }}'
           exargs=()
           while IFS= read -r pat; do [ -n "$pat" ] && exargs+=(--exclude "$pat"); done < <(python3 -c 'import json,sys; print("\n".join(json.loads(sys.argv[1])))' "$exclude")
-          [ -n '${{ needs.config.outputs.steamos_icon }}' ] && exargs+=(--icon '${{ needs.config.outputs.steamos_icon }}')
-          vpk linux pack -u '${{ needs.config.outputs.pack_id }}' -v '${{ needs.config.outputs.pack_version }}' \
+          [ -n '${{ needs.config.outputs.steamos_icon }}' ] && exargs+=(--icon '${{ needs.config.outputs.steamos_icon }}') || true
+          vpk pack -u '${{ needs.config.outputs.pack_id }}' -v '${{ needs.config.outputs.pack_version }}' \
             -p "$packdir" -o '${{ needs.config.outputs.output_dir }}/steamos' \
-            -t '${{ needs.config.outputs.pack_title }}' -a '${{ needs.config.outputs.pack_authors }}' \
+            --packTitle '${{ needs.config.outputs.pack_title }}' --packAuthors '${{ needs.config.outputs.pack_authors }}' \
             -r '${{ needs.config.outputs.steamos_runtime }}' -c '${{ needs.config.outputs.steamos_channel }}' \
-            -e '${{ needs.config.outputs.steamos_main_exe }}' -n '${{ needs.config.outputs.release_notes_file }}' \
+            -e '${{ needs.config.outputs.steamos_main_exe }}' --releaseNotes '${{ needs.config.outputs.release_notes_file }}' \
             "${exargs[@]}"
       - uses: actions/upload-artifact@v4
         with:
@@ -464,8 +478,13 @@ jobs:
         working-directory: sm64coopdx/build/us_pc
         shell: msys2 {0}
         run: zip -r sm64coopdx_Windows_${{ needs.config.outputs.suffix }}.zip dynos lang mods palettes coop.map discord_game_sdk.dll sm64coopdx.exe coopdx_updater.exe
+      - name: 安装 .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '${{ needs.config.outputs.dotnet_version }}'
+
       - name: 安装 Velopack
-        shell: msys2 {0}
+        shell: bash
         run: |
           vpk_version='${{ needs.config.outputs.vpk_version }}'
           if [ -n "$vpk_version" ] && [ "$vpk_version" != 'latest' ]; then
@@ -480,6 +499,7 @@ jobs:
         shell: msys2 {0}
         run: |
           set -euo pipefail
+          export PATH="/c/Users/runneradmin/.dotnet/tools:$HOME/.dotnet/tools:$PATH"
           printf '%s\n' '${{ needs.config.outputs.release_notes_text }}' > '${{ needs.config.outputs.release_notes_file }}'
           packdir=$(mktemp -d)
           python3 - "$packdir" '${{ needs.config.outputs.win_include }}' <<'PY'
@@ -495,12 +515,12 @@ jobs:
           exargs=()
           while IFS= read -r pat; do [ -n "$pat" ] && exargs+=(--exclude "$pat"); done < <(python3 -c 'import json,sys; print("\n".join(json.loads(sys.argv[1])))' "$exclude")
           msiflags=()
-          [ '${{ needs.config.outputs.win_msi }}' = 'true' ] && msiflags+=(--msi)
+          [ '${{ needs.config.outputs.win_msi }}' = 'true' ] && msiflags+=(--msi) || true
           vpk pack -u '${{ needs.config.outputs.pack_id }}' -v '${{ needs.config.outputs.pack_version }}' \
             -p "$packdir" -o '${{ needs.config.outputs.output_dir }}/windows' \
-            -t '${{ needs.config.outputs.pack_title }}' -a '${{ needs.config.outputs.pack_authors }}' \
+            --packTitle '${{ needs.config.outputs.pack_title }}' --packAuthors '${{ needs.config.outputs.pack_authors }}' \
             -r '${{ needs.config.outputs.win_runtime }}' -c '${{ needs.config.outputs.win_channel }}' \
-            -e '${{ needs.config.outputs.win_main_exe }}' -n '${{ needs.config.outputs.release_notes_file }}' \
+            -e '${{ needs.config.outputs.win_main_exe }}' --releaseNotes '${{ needs.config.outputs.release_notes_file }}' \
             --icon '${{ needs.config.outputs.win_icon }}' \
             --instLocation '${{ needs.config.outputs.win_inst_location }}' \
             --skipVeloAppCheck \
@@ -575,7 +595,13 @@ jobs:
       - name: 打包 zip
         working-directory: sm64coopdx/build/us_pc
         run: zip -r sm64coopdx_macOS_ARM_${{ needs.config.outputs.suffix }}.zip sm64coopdx.app
+      - name: 安装 .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '${{ needs.config.outputs.dotnet_version }}'
+
       - name: 安装 Velopack
+        shell: bash
         run: |
           vpk_version='${{ needs.config.outputs.vpk_version }}'
           if [ -n "$vpk_version" ] && [ "$vpk_version" != 'latest' ]; then
@@ -588,6 +614,7 @@ jobs:
         working-directory: sm64coopdx
         run: |
           set -euo pipefail
+          export PATH="$HOME/.dotnet/tools:$PATH"
           printf '%s\n' '${{ needs.config.outputs.release_notes_text }}' > '${{ needs.config.outputs.release_notes_file }}'
           packdir=$(mktemp -d)
           python3 - "$packdir" '${{ needs.config.outputs.osx_arm_include }}' <<'PY'
@@ -602,12 +629,12 @@ jobs:
           exclude='${{ needs.config.outputs.osx_arm_exclude }}'
           exargs=()
           while IFS= read -r pat; do [ -n "$pat" ] && exargs+=(--exclude "$pat"); done < <(python3 -c 'import json,sys; print("\n".join(json.loads(sys.argv[1])))' "$exclude")
-          [ -n '${{ needs.config.outputs.macos_arm_icon }}' ] && exargs+=(--icon '${{ needs.config.outputs.macos_arm_icon }}')
-          vpk osx pack -u '${{ needs.config.outputs.pack_id }}' -v '${{ needs.config.outputs.pack_version }}' \
+          [ -n '${{ needs.config.outputs.macos_arm_icon }}' ] && exargs+=(--icon '${{ needs.config.outputs.macos_arm_icon }}') || true
+          vpk pack -u '${{ needs.config.outputs.pack_id }}' -v '${{ needs.config.outputs.pack_version }}' \
             -p "$packdir" -o '${{ needs.config.outputs.output_dir }}/macos-arm' \
-            -t '${{ needs.config.outputs.pack_title }}' -a '${{ needs.config.outputs.pack_authors }}' \
+            --packTitle '${{ needs.config.outputs.pack_title }}' --packAuthors '${{ needs.config.outputs.pack_authors }}' \
             -r '${{ needs.config.outputs.osx_arm_runtime }}' -c '${{ needs.config.outputs.osx_arm_channel }}' \
-            -e '${{ needs.config.outputs.osx_arm_main_exe }}' -n '${{ needs.config.outputs.release_notes_file }}' \
+            -e '${{ needs.config.outputs.osx_arm_main_exe }}' --releaseNotes '${{ needs.config.outputs.release_notes_file }}' \
             --bundleId '${{ needs.config.outputs.osx_arm_bundle_id }}' \
             "${exargs[@]}"
       - uses: actions/upload-artifact@v4
@@ -681,7 +708,13 @@ jobs:
       - name: 打包 zip
         working-directory: sm64coopdx/build/us_pc
         run: zip -r sm64coopdx_macOS_Intel_${{ needs.config.outputs.suffix }}.zip sm64coopdx.app
+      - name: 安装 .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '${{ needs.config.outputs.dotnet_version }}'
+
       - name: 安装 Velopack
+        shell: bash
         run: |
           vpk_version='${{ needs.config.outputs.vpk_version }}'
           if [ -n "$vpk_version" ] && [ "$vpk_version" != 'latest' ]; then
@@ -694,6 +727,7 @@ jobs:
         working-directory: sm64coopdx
         run: |
           set -euo pipefail
+          export PATH="$HOME/.dotnet/tools:$PATH"
           printf '%s\n' '${{ needs.config.outputs.release_notes_text }}' > '${{ needs.config.outputs.release_notes_file }}'
           packdir=$(mktemp -d)
           python3 - "$packdir" '${{ needs.config.outputs.osx_intel_include }}' <<'PY'
@@ -708,12 +742,12 @@ jobs:
           exclude='${{ needs.config.outputs.osx_intel_exclude }}'
           exargs=()
           while IFS= read -r pat; do [ -n "$pat" ] && exargs+=(--exclude "$pat"); done < <(python3 -c 'import json,sys; print("\n".join(json.loads(sys.argv[1])))' "$exclude")
-          [ -n '${{ needs.config.outputs.macos_intel_icon }}' ] && exargs+=(--icon '${{ needs.config.outputs.macos_intel_icon }}')
-          vpk osx pack -u '${{ needs.config.outputs.pack_id }}' -v '${{ needs.config.outputs.pack_version }}' \
+          [ -n '${{ needs.config.outputs.macos_intel_icon }}' ] && exargs+=(--icon '${{ needs.config.outputs.macos_intel_icon }}') || true
+          vpk pack -u '${{ needs.config.outputs.pack_id }}' -v '${{ needs.config.outputs.pack_version }}' \
             -p "$packdir" -o '${{ needs.config.outputs.output_dir }}/macos-intel' \
-            -t '${{ needs.config.outputs.pack_title }}' -a '${{ needs.config.outputs.pack_authors }}' \
+            --packTitle '${{ needs.config.outputs.pack_title }}' --packAuthors '${{ needs.config.outputs.pack_authors }}' \
             -r '${{ needs.config.outputs.osx_intel_runtime }}' -c '${{ needs.config.outputs.osx_intel_channel }}' \
-            -e '${{ needs.config.outputs.osx_intel_main_exe }}' -n '${{ needs.config.outputs.release_notes_file }}' \
+            -e '${{ needs.config.outputs.osx_intel_main_exe }}' --releaseNotes '${{ needs.config.outputs.release_notes_file }}' \
             --bundleId '${{ needs.config.outputs.osx_intel_bundle_id }}' \
             "${exargs[@]}"
       - uses: actions/upload-artifact@v4
@@ -738,7 +772,7 @@ jobs:
           java-version: '17'
       - name: 安装 Android SDK
         run: |
-          sudo apt update && sudo apt install -y build-essential git python3 g++ zip unzip wget apksigner curl patch
+          sudo apt update && sudo apt install -y build-essential git python3 g++ zip unzip wget apksigner curl patch libglew-dev libsdl2-dev libz-dev libcurl4-openssl-dev
           mkdir -p $HOME/android-sdk/cmdline-tools
           wget -q https://dl.google.com/android/repository/commandlinetools-linux-9477386_latest.zip -O /tmp/cmdline-tools.zip
           unzip -q /tmp/cmdline-tools.zip -d $HOME/android-sdk/cmdline-tools
