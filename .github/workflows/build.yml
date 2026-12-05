@@ -1,0 +1,667 @@
+name: Build & Package sm64coopdx
+
+on:
+  workflow_dispatch:
+    inputs:
+      upstream:
+        description: '上游仓库（留空用 JSON 默认：汉化版）'
+        type: choice
+        default: '汉化版'
+        options:
+          - '汉化版'
+          - '原版'
+      djui_modern:
+        description: '安装 djui_modern 界面模块'
+        type: boolean
+        default: true
+      sm64iquedx:
+        description: '安装 sm64iquedx 中文文本模块'
+        type: boolean
+        default: true
+      desktop_url:
+        description: '桌面上游 URL 覆盖（留空用 JSON 默认值）'
+        type: string
+        required: false
+      desktop_ref:
+        description: '桌面上游分支覆盖（留空用 JSON 默认值）'
+        type: string
+        required: false
+      android_url:
+        description: 'Android 上游 URL 覆盖（留空用 JSON 默认值）'
+        type: string
+        required: false
+      android_ref:
+        description: 'Android 上游分支覆盖（留空用 JSON 默认值）'
+        type: string
+        required: false
+      djui_modern_url:
+        description: 'djui_modern URL 覆盖（留空用 JSON 默认值）'
+        type: string
+        required: false
+      djui_modern_ref:
+        description: 'djui_modern 分支覆盖（留空用 JSON 默认值）'
+        type: string
+        required: false
+      sm64iquedx_url:
+        description: 'sm64iquedx URL 覆盖（留空用 JSON 默认值）'
+        type: string
+        required: false
+      sm64iquedx_ref:
+        description: 'sm64iquedx 分支覆盖（留空用 JSON 默认值）'
+        type: string
+        required: false
+      publish:
+        description: '打包完成后发布到 GitHub Release（需写权限）'
+        type: boolean
+        default: false
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [dev]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IS_CHINESE: ${{ github.event.inputs.upstream == '原版' && 'false' || 'true' }}
+  USE_DJUI_MODERN: ${{ github.event.inputs.djui_modern == 'false' && 'false' || 'true' }}
+  USE_SM64IQUEDX: ${{ github.event.inputs.sm64iquedx == 'false' && 'false' || 'true' }}
+  DO_PUBLISH: ${{ github.event.inputs.publish == 'true' && 'true' || 'false' }}
+
+jobs:
+  config:
+    name: 读取配置
+    runs-on: ubuntu-22.04
+    outputs:
+      desktop_url: ${{ steps.cfg.outputs.desktop_url }}
+      desktop_ref: ${{ steps.cfg.outputs.desktop_ref }}
+      android_url: ${{ steps.cfg.outputs.android_url }}
+      android_ref: ${{ steps.cfg.outputs.android_ref }}
+      djui_modern_url: ${{ steps.cfg.outputs.djui_modern_url }}
+      djui_modern_ref: ${{ steps.cfg.outputs.djui_modern_ref }}
+      sm64iquedx_url: ${{ steps.cfg.outputs.sm64iquedx_url }}
+      sm64iquedx_ref: ${{ steps.cfg.outputs.sm64iquedx_ref }}
+      pack_id: ${{ steps.cfg.outputs.pack_id }}
+      pack_title: ${{ steps.cfg.outputs.pack_title }}
+      pack_authors: ${{ steps.cfg.outputs.pack_authors }}
+      pack_version: ${{ steps.cfg.outputs.pack_version }}
+      output_dir: ${{ steps.cfg.outputs.output_dir }}
+      release_notes: ${{ steps.cfg.outputs.release_notes }}
+      icon: ${{ steps.cfg.outputs.icon }}
+      win_runtime: ${{ steps.cfg.outputs.win_runtime }}
+      win_channel: ${{ steps.cfg.outputs.win_channel }}
+      win_msi: ${{ steps.cfg.outputs.win_msi }}
+      win_inst_location: ${{ steps.cfg.outputs.win_inst_location }}
+      win_main_exe: ${{ steps.cfg.outputs.win_main_exe }}
+      win_pack_dir: ${{ steps.cfg.outputs.win_pack_dir }}
+      win_include: ${{ steps.cfg.outputs.win_include }}
+      win_exclude: ${{ steps.cfg.outputs.win_exclude }}
+      linux_runtime: ${{ steps.cfg.outputs.linux_runtime }}
+      linux_channel: ${{ steps.cfg.outputs.linux_channel }}
+      linux_main_exe: ${{ steps.cfg.outputs.linux_main_exe }}
+      linux_pack_dir: ${{ steps.cfg.outputs.linux_pack_dir }}
+      linux_include: ${{ steps.cfg.outputs.linux_include }}
+      linux_exclude: ${{ steps.cfg.outputs.linux_exclude }}
+      osx_runtime: ${{ steps.cfg.outputs.osx_runtime }}
+      osx_channel: ${{ steps.cfg.outputs.osx_channel }}
+      osx_main_exe: ${{ steps.cfg.outputs.osx_main_exe }}
+      osx_bundle_id: ${{ steps.cfg.outputs.osx_bundle_id }}
+      osx_pack_dir: ${{ steps.cfg.outputs.osx_pack_dir }}
+      osx_include: ${{ steps.cfg.outputs.osx_include }}
+      osx_exclude: ${{ steps.cfg.outputs.osx_exclude }}
+      release_tag_prefix: ${{ steps.cfg.outputs.release_tag_prefix }}
+      release_draft: ${{ steps.cfg.outputs.release_draft }}
+      release_prerelease: ${{ steps.cfg.outputs.release_prerelease }}
+      vpk_version: ${{ steps.cfg.outputs.vpk_version }}
+      suffix: ${{ steps.cfg.outputs.suffix }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 读取 Velopack 参数，并应用 workflow_dispatch 覆盖
+        id: cfg
+        shell: bash
+        run: |
+          set -euo pipefail
+          cfg=config/build-config.json
+          [ -f "$cfg" ] || { echo "::error::缺少 $cfg"; exit 1; }
+          get() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1],encoding="utf-8")); p=sys.argv[2].split("."); v=d; [v:=v[k] for k in p]; print(v if not isinstance(v,bool) else str(v).lower())' "$cfg" "$1"; }
+          override() {
+            provided="$1"; value="$2"; fallback="$3"
+            if [ -n "$provided" ]; then printf '%s\n' "$provided"; else printf '%s\n' "$fallback"; fi
+          }
+          if [ "${IS_CHINESE}" = 'true' ]; then
+            d_url='https://github.com/Shangshanruo666/sm64coopdx-Chinese.git'; d_ref='Substitution-Version'
+            a_url='https://github.com/Shangshanruo666/sm64coopdx-Chinese-Android.git'; a_ref='Substitution-Version'
+          else
+            d_url='https://github.com/coop-deluxe/sm64coopdx.git'; d_ref='main'
+            a_url='https://github.com/ManIsCat2/sm64coopdx.git'; a_ref='android'
+          fi
+          dm_url='https://github.com/Shangshanruo666/djui_modern.git'; dm_ref='main'
+          iq_url='https://github.com/Shangshanruo666/sm64iquedx.git'; iq_ref='main'
+          d_url=$(override '${{ inputs.desktop_url }}' "$d_url" "$d_url")
+          d_ref=$(override '${{ inputs.desktop_ref }}' "$d_ref" "$d_ref")
+          a_url=$(override '${{ inputs.android_url }}' "$a_url" "$a_url")
+          a_ref=$(override '${{ inputs.android_ref }}' "$a_ref" "$a_ref")
+          dm_url=$(override '${{ inputs.djui_modern_url }}' "$dm_url" "$dm_url")
+          dm_ref=$(override '${{ inputs.djui_modern_ref }}' "$dm_ref" "$dm_ref")
+          iq_url=$(override '${{ inputs.sm64iquedx_url }}' "$iq_url" "$iq_url")
+          iq_ref=$(override '${{ inputs.sm64iquedx_ref }}' "$iq_ref" "$iq_ref")
+          emit() { printf '%s=%s\n' "$1" "$2" >> "$GITHUB_OUTPUT"; }
+          emit desktop_url "$d_url"; emit desktop_ref "$d_ref"
+          emit android_url "$a_url"; emit android_ref "$a_ref"
+          emit djui_modern_url "$dm_url"; emit djui_modern_ref "$dm_ref"
+          emit sm64iquedx_url "$iq_url"; emit sm64iquedx_ref "$iq_ref"
+          emit pack_id "$(get velopack.packId)"
+          emit pack_title "$(get velopack.packTitle)"
+          emit pack_authors "$(get velopack.packAuthors)"
+          emit pack_version "$(get velopack.packVersion)"
+          emit output_dir "$(get velopack.outputDir)"
+          emit release_notes "$(get velopack.releaseNotes)"
+          emit icon "$(get velopack.icon)"
+          emit win_runtime "$(get velopack.windows.runtime)"
+          emit win_channel "$(get velopack.windows.channel)"
+          emit win_msi "$(get velopack.windows.msi)"
+          emit win_inst_location "$(get velopack.windows.instLocation)"
+          emit win_main_exe "$(get velopack.windows.mainExe)"
+          emit win_pack_dir "$(get velopack.windows.packDir)"
+          emit win_include "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"]["windows"]["include"]))' "$cfg")"
+          emit win_exclude "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"]["windows"]["exclude"]))' "$cfg")"
+          emit linux_runtime "$(get velopack.linux.runtime)"
+          emit linux_channel "$(get velopack.linux.channel)"
+          emit linux_main_exe "$(get velopack.linux.mainExe)"
+          emit linux_pack_dir "$(get velopack.linux.packDir)"
+          emit linux_include "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"]["linux"]["include"]))' "$cfg")"
+          emit linux_exclude "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"]["linux"]["exclude"]))' "$cfg")"
+          emit osx_runtime "$(get velopack.macos.runtime)"
+          emit osx_channel "$(get velopack.macos.channel)"
+          emit osx_main_exe "$(get velopack.macos.mainExe)"
+          emit osx_bundle_id "$(get velopack.macos.bundleId)"
+          emit osx_pack_dir "$(get velopack.macos.packDir)"
+          emit osx_include "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"]["macos"]["include"]))' "$cfg")"
+          emit osx_exclude "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"]["macos"]["exclude"]))' "$cfg")"
+          emit release_tag_prefix "$(get release.tagPrefix)"
+          emit release_draft "$(get release.draft)"
+          emit release_prerelease "$(get release.prerelease)"
+          emit vpk_version "$(get velopack.vpkVersion)"
+          sfx=vanilla; [ "${IS_CHINESE}" = 'true' ] && sfx=chinese
+          dm=off; [ "${USE_DJUI_MODERN}" = 'true' ] && dm=on
+          iq=off; [ "${USE_SM64IQUEDX}" = 'true' ] && iq=on
+          emit suffix "${sfx}-djui_${dm}-iqdx_${iq}"
+      - name: 打印解析结果
+        run: |
+          echo "上游: ${{ steps.cfg.outputs.desktop_url }} @ ${{ steps.cfg.outputs.desktop_ref }}"
+          echo "Android: ${{ steps.cfg.outputs.android_url }} @ ${{ steps.cfg.outputs.android_ref }}"
+          echo "模块: djui_modern=${{ steps.cfg.outputs.djui_modern_url }}@${{ steps.cfg.outputs.djui_modern_ref }} sm64iquedx=${{ steps.cfg.outputs.sm64iquedx_url }}@${{ steps.cfg.outputs.sm64iquedx_ref }}"
+
+  build-linux:
+    name: Linux
+    needs: config
+    runs-on: ubuntu-22.04
+    if: ${{ (github.event_name != 'push' || contains(github.event.head_commit.message, '[build]')) && github.event.pull_request.draft == false }}
+    steps:
+      - name: Clone 上游
+        run: git clone --depth 1 --branch '${{ needs.config.outputs.desktop_ref }}' '${{ needs.config.outputs.desktop_url }}' sm64coopdx
+      - uses: actions/checkout@v4
+        with:
+          path: pipeline
+      - name: 安装依赖
+        run: sudo apt update && sudo apt install -y build-essential git python3 libglew-dev libsdl2-dev libz-dev libcurl4-openssl-dev zip curl patch
+      - name: 安装 djui_modern
+        if: env.USE_DJUI_MODERN == 'true'
+        working-directory: sm64coopdx
+        run: |
+          curl -LSs '${{ needs.config.outputs.djui_modern_url }}/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh' \
+            | bash -s '${{ needs.config.outputs.djui_modern_ref }}'
+      - name: 安装 sm64iquedx
+        if: env.USE_SM64IQUEDX == 'true'
+        working-directory: sm64coopdx
+        run: |
+          curl -LSs '${{ needs.config.outputs.sm64iquedx_url }}/raw/refs/heads/${{ needs.config.outputs.sm64iquedx_ref }}/install.sh' \
+            | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}'
+      - name: 编译
+        working-directory: sm64coopdx
+        run: make -j$(nproc)
+      - name: 二进制哈希
+        working-directory: sm64coopdx
+        run: |
+          cd tools && g++ -std=c++17 -o hash_file hash_file.cpp
+          echo "::notice ::$(./hash_file ../build/us_pc/sm64coopdx)"
+      - name: 打包 zip
+        working-directory: sm64coopdx/build/us_pc
+        run: zip -r sm64coopdx_Linux_${{ needs.config.outputs.suffix }}.zip dynos lang mods palettes libdiscord_game_sdk.so sm64coopdx coopdx_updater
+      - name: 安装 Velopack
+        run: |
+          dotnet tool install -g vpk --version '${{ needs.config.outputs.vpk_version }}' || dotnet tool update -g vpk --version '${{ needs.config.outputs.vpk_version }}'
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+      - name: Velopack 打包（Linux AppImage）
+        working-directory: sm64coopdx
+        run: |
+          set -euo pipefail
+          packdir=$(mktemp -d)
+          python3 - "$packdir" '${{ needs.config.outputs.linux_include }}' <<'PY'
+          import json, os, shutil, sys
+          dst, include = sys.argv[1], json.loads(sys.argv[2])
+          for name in include:
+              src = os.path.join('build/us_pc', name)
+              if os.path.isdir(src): shutil.copytree(src, os.path.join(dst, name), dirs_exist_ok=True)
+              elif os.path.isfile(src): shutil.copy2(src, os.path.join(dst, name))
+              else: print('::warning::缺少打包内容: ' + src)
+          PY
+          exclude='${{ needs.config.outputs.linux_exclude }}'
+          exargs=()
+          while IFS= read -r pat; do [ -n "$pat" ] && exargs+=(--exclude "$pat"); done < <(python3 -c 'import json,sys; print("\n".join(json.loads(sys.argv[1])))' "$exclude")
+          vpk linux pack -u '${{ needs.config.outputs.pack_id }}' -v '${{ needs.config.outputs.pack_version }}' \
+            -p "$packdir" -o '${{ needs.config.outputs.output_dir }}/linux' \
+            -t '${{ needs.config.outputs.pack_title }}' -a '${{ needs.config.outputs.pack_authors }}' \
+            -r '${{ needs.config.outputs.linux_runtime }}' -c '${{ needs.config.outputs.linux_channel }}' \
+            -e '${{ needs.config.outputs.linux_main_exe }}' -n '${{ needs.config.outputs.release_notes }}' \
+            "${exargs[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ needs.config.outputs.suffix }}
+          path: |
+            sm64coopdx/build/us_pc/*.zip
+            sm64coopdx/${{ needs.config.outputs.output_dir }}/linux/*
+          retention-days: 1
+
+  build-steamos:
+    name: SteamOS
+    needs: config
+    runs-on: ubuntu-22.04
+    if: ${{ (github.event_name != 'push' || contains(github.event.head_commit.message, '[build]')) && github.event.pull_request.draft == false }}
+    steps:
+      - name: Clone 上游
+        run: git clone --depth 1 --branch '${{ needs.config.outputs.desktop_ref }}' '${{ needs.config.outputs.desktop_url }}' sm64coopdx
+      - uses: actions/checkout@v4
+        with:
+          path: pipeline
+      - name: 安装依赖
+        run: sudo apt update && sudo apt install -y build-essential git python3 libglew-dev libsdl2-dev libz-dev libcurl4-openssl-dev zip curl patch
+      - name: 安装 djui_modern
+        if: env.USE_DJUI_MODERN == 'true'
+        working-directory: sm64coopdx
+        run: |
+          curl -LSs '${{ needs.config.outputs.djui_modern_url }}/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh' \
+            | bash -s '${{ needs.config.outputs.djui_modern_ref }}'
+      - name: 安装 sm64iquedx
+        if: env.USE_SM64IQUEDX == 'true'
+        working-directory: sm64coopdx
+        run: |
+          curl -LSs '${{ needs.config.outputs.sm64iquedx_url }}/raw/refs/heads/${{ needs.config.outputs.sm64iquedx_ref }}/install.sh' \
+            | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}'
+      - name: 编译
+        working-directory: sm64coopdx
+        run: make -j$(nproc) HANDHELD=1
+      - name: 二进制哈希
+        working-directory: sm64coopdx
+        run: |
+          cd tools && g++ -std=c++17 -o hash_file hash_file.cpp
+          echo "::notice ::$(./hash_file ../build/us_pc/sm64coopdx)"
+      - name: 打包 zip
+        working-directory: sm64coopdx/build/us_pc
+        run: zip -r sm64coopdx_SteamOS_${{ needs.config.outputs.suffix }}.zip dynos lang mods palettes libdiscord_game_sdk.so sm64coopdx coopdx_updater
+      - uses: actions/upload-artifact@v4
+        with:
+          name: steamos-${{ needs.config.outputs.suffix }}
+          path: sm64coopdx/build/us_pc/*.zip
+          retention-days: 1
+
+  build-windows:
+    name: Windows (MSI)
+    needs: config
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Clone 上游
+        run: git clone --depth 1 --branch '${{ needs.config.outputs.desktop_ref }}' '${{ needs.config.outputs.desktop_url }}' sm64coopdx
+      - uses: actions/checkout@v4
+        with:
+          path: pipeline
+      - name: 安装 MSYS2 工具链
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: mingw64
+          update: true
+          install: >-
+            unzip make git patch zip curl python3
+            mingw-w64-x86_64-gcc mingw-w64-x86_64-glew mingw-w64-x86_64-SDL2
+      - name: 安装 djui_modern
+        if: env.USE_DJUI_MODERN == 'true'
+        working-directory: sm64coopdx
+        run: |
+          curl -LSs '${{ needs.config.outputs.djui_modern_url }}/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh' \
+            | bash -s '${{ needs.config.outputs.djui_modern_ref }}'
+      - name: 安装 sm64iquedx
+        if: env.USE_SM64IQUEDX == 'true'
+        working-directory: sm64coopdx
+        run: |
+          curl -LSs '${{ needs.config.outputs.sm64iquedx_url }}/raw/refs/heads/${{ needs.config.outputs.sm64iquedx_ref }}/install.sh' \
+            | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}'
+      - name: 编译
+        working-directory: sm64coopdx
+        run: make -j$(nproc)
+      - name: 二进制哈希
+        working-directory: sm64coopdx
+        run: |
+          cd tools && g++ -std=c++17 -o hash_file hash_file.cpp
+          echo "::notice ::$(./hash_file ../build/us_pc/sm64coopdx.exe)"
+      - name: 打包 zip
+        working-directory: sm64coopdx/build/us_pc
+        run: zip -r sm64coopdx_Windows_${{ needs.config.outputs.suffix }}.zip dynos lang mods palettes coop.map discord_game_sdk.dll sm64coopdx.exe coopdx_updater.exe
+      - name: 安装 Velopack
+        run: |
+          dotnet tool install -g vpk --version '${{ needs.config.outputs.vpk_version }}' || dotnet tool update -g vpk --version '${{ needs.config.outputs.vpk_version }}'
+          export PATH="$HOME/.dotnet/tools:$PATH"
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+      - name: Velopack 打包（Setup.exe + MSI）
+        working-directory: sm64coopdx
+        run: |
+          set -euo pipefail
+          packdir=$(mktemp -d)
+          python3 - "$packdir" '${{ needs.config.outputs.win_include }}' <<'PY'
+          import json, os, shutil, sys
+          dst, include = sys.argv[1], json.loads(sys.argv[2])
+          for name in include:
+              src = os.path.join('build/us_pc', name)
+              if os.path.isdir(src): shutil.copytree(src, os.path.join(dst, name), dirs_exist_ok=True)
+              elif os.path.isfile(src): shutil.copy2(src, os.path.join(dst, name))
+              else: print('::warning::缺少打包内容: ' + src)
+          PY
+          exclude='${{ needs.config.outputs.win_exclude }}'
+          exargs=()
+          while IFS= read -r pat; do [ -n "$pat" ] && exargs+=(--exclude "$pat"); done < <(python3 -c 'import json,sys; print("\n".join(json.loads(sys.argv[1])))' "$exclude")
+          msiflags=()
+          [ '${{ needs.config.outputs.win_msi }}' = 'true' ] && msiflags+=(--msi)
+          vpk pack -u '${{ needs.config.outputs.pack_id }}' -v '${{ needs.config.outputs.pack_version }}' \
+            -p "$packdir" -o '${{ needs.config.outputs.output_dir }}/windows' \
+            -t '${{ needs.config.outputs.pack_title }}' -a '${{ needs.config.outputs.pack_authors }}' \
+            -r '${{ needs.config.outputs.win_runtime }}' -c '${{ needs.config.outputs.win_channel }}' \
+            -e '${{ needs.config.outputs.win_main_exe }}' -n '${{ needs.config.outputs.release_notes }}' \
+            --icon '${{ needs.config.outputs.icon }}' \
+            --instLocation '${{ needs.config.outputs.win_inst_location }}' \
+            --skipVeloAppCheck \
+            "${msiflags[@]}" "${exargs[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-${{ needs.config.outputs.suffix }}
+          path: |
+            sm64coopdx/build/us_pc/*.zip
+            sm64coopdx/${{ needs.config.outputs.output_dir }}/windows/*
+          retention-days: 1
+
+  build-macos-arm:
+    name: macOS ARM
+    needs: config
+    runs-on: macos-26
+    if: ${{ (github.event_name != 'push' || contains(github.event.head_commit.message, '[build]')) && github.event.pull_request.draft == false }}
+    steps:
+      - name: Clone 上游
+        run: git clone --depth 1 --branch '${{ needs.config.outputs.desktop_ref }}' '${{ needs.config.outputs.desktop_url }}' sm64coopdx
+      - uses: actions/checkout@v4
+        with:
+          path: pipeline
+      - name: 安装依赖
+        run: |
+          brew install make mingw-w64 pkg-config glfw coreutils curl
+          git clone -b 2.2.0 --depth 1 https://github.com/nigels-com/glew.git
+          cd glew && make SYSTEM=darwin CC="clang -arch arm64 -mmacosx-version-min=11" \
+            GLEW_PREFIX=/opt/homebrew GLEW_DEST=/opt/homebrew MACOSX_DEPLOYMENT_TARGET=11
+          make install SYSTEM=darwin CC="clang -arch arm64 -mmacosx-version-min=11" \
+            GLEW_PREFIX=/opt/homebrew GLEW_DEST=/opt/homebrew MACOSX_DEPLOYMENT_TARGET=11
+          cd ..
+          curl -LSs https://www.libsdl.org/release/SDL2-2.30.9.tar.gz | tar -xz
+          cd SDL2-2.30.9 && MACOSX_DEPLOYMENT_TARGET=11 ./configure --prefix=/opt/homebrew --host=arm-apple-darwin
+          make -j$(sysctl -n hw.ncpu) && make install
+          cd ..
+      - name: 安装 djui_modern
+        if: env.USE_DJUI_MODERN == 'true'
+        working-directory: sm64coopdx
+        run: |
+          curl -LSs '${{ needs.config.outputs.djui_modern_url }}/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh' \
+            | bash -s '${{ needs.config.outputs.djui_modern_ref }}'
+      - name: 安装 sm64iquedx
+        if: env.USE_SM64IQUEDX == 'true'
+        working-directory: sm64coopdx
+        run: |
+          curl -LSs '${{ needs.config.outputs.sm64iquedx_url }}/raw/refs/heads/${{ needs.config.outputs.sm64iquedx_ref }}/install.sh' \
+            | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}'
+      - name: 编译
+        working-directory: sm64coopdx
+        run: |
+          export PKG_CONFIG_PATH=/opt/homebrew/lib/pkgconfig:$PKG_CONFIG_PATH
+          gmake OSX_BUILD=1 -j$(sysctl -n hw.ncpu)
+      - name: 二进制哈希
+        working-directory: sm64coopdx
+        run: |
+          cd tools && g++ -std=c++17 -o hash_file hash_file.cpp
+          echo "::notice ::$(./hash_file ../build/us_pc/sm64coopdx.app/Contents/MacOS/sm64coopdx)"
+      - name: Ad-Hoc 签名
+        working-directory: sm64coopdx
+        run: codesign --force --deep --sign - ./build/us_pc/sm64coopdx.app
+      - name: 打包 zip
+        working-directory: sm64coopdx/build/us_pc
+        run: zip -r sm64coopdx_macOS_ARM_${{ needs.config.outputs.suffix }}.zip sm64coopdx.app
+      - name: 安装 Velopack
+        run: |
+          dotnet tool install -g vpk --version '${{ needs.config.outputs.vpk_version }}' || dotnet tool update -g vpk --version '${{ needs.config.outputs.vpk_version }}'
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+      - name: Velopack 打包（macOS pkg）
+        working-directory: sm64coopdx
+        run: |
+          set -euo pipefail
+          packdir=$(mktemp -d)
+          python3 - "$packdir" '${{ needs.config.outputs.osx_include }}' <<'PY'
+          import json, os, shutil, sys
+          dst, include = sys.argv[1], json.loads(sys.argv[2])
+          for name in include:
+              src = os.path.join('build/us_pc', name)
+              if os.path.isdir(src): shutil.copytree(src, os.path.join(dst, name), dirs_exist_ok=True)
+              elif os.path.isfile(src): shutil.copy2(src, os.path.join(dst, name))
+              else: print('::warning::缺少打包内容: ' + src)
+          PY
+          exclude='${{ needs.config.outputs.osx_exclude }}'
+          exargs=()
+          while IFS= read -r pat; do [ -n "$pat" ] && exargs+=(--exclude "$pat"); done < <(python3 -c 'import json,sys; print("\n".join(json.loads(sys.argv[1])))' "$exclude")
+          vpk osx pack -u '${{ needs.config.outputs.pack_id }}' -v '${{ needs.config.outputs.pack_version }}' \
+            -p "$packdir" -o '${{ needs.config.outputs.output_dir }}/macos-arm' \
+            -t '${{ needs.config.outputs.pack_title }}' -a '${{ needs.config.outputs.pack_authors }}' \
+            -r '${{ needs.config.outputs.osx_runtime }}' -c '${{ needs.config.outputs.osx_channel }}' \
+            -e '${{ needs.config.outputs.osx_main_exe }}' -n '${{ needs.config.outputs.release_notes }}' \
+            --bundleId '${{ needs.config.outputs.osx_bundle_id }}' \
+            "${exargs[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-arm-${{ needs.config.outputs.suffix }}
+          path: |
+            sm64coopdx/build/us_pc/*.zip
+            sm64coopdx/${{ needs.config.outputs.output_dir }}/macos-arm/*
+          retention-days: 1
+
+  build-macos-intel:
+    name: macOS Intel
+    needs: config
+    runs-on: macos-15-intel
+    if: ${{ (github.event_name != 'push' || contains(github.event.head_commit.message, '[build]')) && github.event.pull_request.draft == false }}
+    steps:
+      - name: Clone 上游
+        run: git clone --depth 1 --branch '${{ needs.config.outputs.desktop_ref }}' '${{ needs.config.outputs.desktop_url }}' sm64coopdx
+      - uses: actions/checkout@v4
+        with:
+          path: pipeline
+      - name: 安装依赖
+        run: |
+          brew install make mingw-w64 pkg-config glfw coreutils curl
+          brew install gcc@9 || true
+          brew postinstall gcc@9 || true
+          git clone -b 2.2.0 --depth 1 https://github.com/nigels-com/glew.git
+          cd glew && make SYSTEM=darwin CC="clang -arch x86_64 -mmacosx-version-min=10.15" \
+            GLEW_PREFIX=/usr/local GLEW_DEST=/usr/local MACOSX_DEPLOYMENT_TARGET=10.15
+          make install SYSTEM=darwin CC="clang -arch x86_64 -mmacosx-version-min=10.15" \
+            GLEW_PREFIX=/usr/local GLEW_DEST=/usr/local MACOSX_DEPLOYMENT_TARGET=10.15
+          cd ..
+          curl -LSs https://www.libsdl.org/release/SDL2-2.30.9.tar.gz | tar -xz
+          cd SDL2-2.30.9 && MACOSX_DEPLOYMENT_TARGET=10.15 ./configure --prefix=/usr/local
+          make -j$(sysctl -n hw.ncpu) && make install
+          cd ..
+      - name: 安装 djui_modern
+        if: env.USE_DJUI_MODERN == 'true'
+        working-directory: sm64coopdx
+        run: |
+          curl -LSs '${{ needs.config.outputs.djui_modern_url }}/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh' \
+            | bash -s '${{ needs.config.outputs.djui_modern_ref }}'
+      - name: 安装 sm64iquedx
+        if: env.USE_SM64IQUEDX == 'true'
+        working-directory: sm64coopdx
+        run: |
+          curl -LSs '${{ needs.config.outputs.sm64iquedx_url }}/raw/refs/heads/${{ needs.config.outputs.sm64iquedx_ref }}/install.sh' \
+            | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}'
+      - name: 编译
+        working-directory: sm64coopdx
+        run: gmake OSX_BUILD=1 -j$(sysctl -n hw.ncpu)
+      - name: 二进制哈希
+        working-directory: sm64coopdx
+        run: |
+          cd tools && g++ -std=c++17 -o hash_file hash_file.cpp
+          echo "::notice ::$(./hash_file ../build/us_pc/sm64coopdx.app/Contents/MacOS/sm64coopdx)"
+      - name: Ad-Hoc 签名
+        working-directory: sm64coopdx
+        run: codesign --force --deep --sign - ./build/us_pc/sm64coopdx.app
+      - name: 打包 zip
+        working-directory: sm64coopdx/build/us_pc
+        run: zip -r sm64coopdx_macOS_Intel_${{ needs.config.outputs.suffix }}.zip sm64coopdx.app
+      - name: 安装 Velopack
+        run: |
+          dotnet tool install -g vpk --version '${{ needs.config.outputs.vpk_version }}' || dotnet tool update -g vpk --version '${{ needs.config.outputs.vpk_version }}'
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+      - name: Velopack 打包（macOS pkg）
+        working-directory: sm64coopdx
+        run: |
+          set -euo pipefail
+          packdir=$(mktemp -d)
+          python3 - "$packdir" '${{ needs.config.outputs.osx_include }}' <<'PY'
+          import json, os, shutil, sys
+          dst, include = sys.argv[1], json.loads(sys.argv[2])
+          for name in include:
+              src = os.path.join('build/us_pc', name)
+              if os.path.isdir(src): shutil.copytree(src, os.path.join(dst, name), dirs_exist_ok=True)
+              elif os.path.isfile(src): shutil.copy2(src, os.path.join(dst, name))
+              else: print('::warning::缺少打包内容: ' + src)
+          PY
+          exclude='${{ needs.config.outputs.osx_exclude }}'
+          exargs=()
+          while IFS= read -r pat; do [ -n "$pat" ] && exargs+=(--exclude "$pat"); done < <(python3 -c 'import json,sys; print("\n".join(json.loads(sys.argv[1])))' "$exclude")
+          vpk osx pack -u '${{ needs.config.outputs.pack_id }}' -v '${{ needs.config.outputs.pack_version }}' \
+            -p "$packdir" -o '${{ needs.config.outputs.output_dir }}/macos-intel' \
+            -t '${{ needs.config.outputs.pack_title }}' -a '${{ needs.config.outputs.pack_authors }}' \
+            -r '${{ needs.config.outputs.osx_runtime }}' -c '${{ needs.config.outputs.osx_channel }}' \
+            -e '${{ needs.config.outputs.osx_main_exe }}' -n '${{ needs.config.outputs.release_notes }}' \
+            --bundleId '${{ needs.config.outputs.osx_bundle_id }}' \
+            "${exargs[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-intel-${{ needs.config.outputs.suffix }}
+          path: |
+            sm64coopdx/build/us_pc/*.zip
+            sm64coopdx/${{ needs.config.outputs.output_dir }}/macos-intel/*
+          retention-days: 1
+
+  build-android:
+    name: Android
+    needs: config
+    runs-on: ubuntu-22.04
+    if: ${{ (github.event_name != 'push' || contains(github.event.head_commit.message, '[build]')) && github.event.pull_request.draft == false }}
+    steps:
+      - name: Clone 上游
+        run: git clone --depth 1 --branch '${{ needs.config.outputs.android_ref }}' '${{ needs.config.outputs.android_url }}' sm64coopdx
+      - uses: actions/checkout@v4
+        with:
+          path: pipeline
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: 安装 Android SDK
+        run: |
+          sudo apt update && sudo apt install -y build-essential git python3 g++ zip unzip wget apksigner curl patch
+          mkdir -p $HOME/android-sdk/cmdline-tools
+          wget -q https://dl.google.com/android/repository/commandlinetools-linux-9477386_latest.zip -O /tmp/cmdline-tools.zip
+          unzip -q /tmp/cmdline-tools.zip -d $HOME/android-sdk/cmdline-tools
+          mv $HOME/android-sdk/cmdline-tools/cmdline-tools $HOME/android-sdk/cmdline-tools/latest
+          export ANDROID_HOME=$HOME/android-sdk
+          export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+          echo "sdk.dir=$HOME/android-sdk" > $GITHUB_WORKSPACE/sm64coopdx/platform/local.properties
+      - name: 安装 djui_modern
+        if: env.USE_DJUI_MODERN == 'true'
+        working-directory: sm64coopdx
+        run: |
+          curl -LSs '${{ needs.config.outputs.djui_modern_url }}/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh' \
+            | bash -s '${{ needs.config.outputs.djui_modern_ref }}' --android
+      - name: 安装 sm64iquedx
+        if: env.USE_SM64IQUEDX == 'true'
+        working-directory: sm64coopdx
+        run: |
+          curl -LSs '${{ needs.config.outputs.sm64iquedx_url }}/raw/refs/heads/${{ needs.config.outputs.sm64iquedx_ref }}/install.sh' \
+            | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' --android
+      - name: 编译与签名
+        working-directory: sm64coopdx
+        run: |
+          make -j$(nproc) TOUCH_CONTROLS=1
+          chmod +x ./platform/gradlew
+          ./platform/gradlew assembleRelease
+          apksigner sign --key platform/android/key.pk8 --cert platform/android/certificate.pem platform/app/build/outputs/apk/release/app-release-unsigned.apk
+          mv platform/app/build/outputs/apk/release/app-release-unsigned.apk build/us_pc/sm64coopdx.apk
+      - name: 二进制哈希
+        working-directory: sm64coopdx
+        run: |
+          cd tools && g++ -std=c++17 -o hash_file hash_file.cpp
+          for lib in ../platform/app/build/intermediates/merged_native_libs/release/mergeReleaseNativeLibs/out/lib/*/libmain.so; do
+            echo "::notice ::$(./hash_file "$lib")"
+          done
+      - name: 打包 zip
+        working-directory: sm64coopdx/build/us_pc
+        run: zip sm64coopdx_Android_${{ needs.config.outputs.suffix }}.zip sm64coopdx.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-${{ needs.config.outputs.suffix }}
+          path: sm64coopdx/build/us_pc/*.zip
+          retention-days: 1
+
+  publish-release:
+    name: 发布 Release
+    needs:
+      - config
+      - build-linux
+      - build-steamos
+      - build-windows
+      - build-macos-arm
+      - build-macos-intel
+      - build-android
+    runs-on: ubuntu-22.04
+    if: ${{ env.DO_PUBLISH == 'true' }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: 汇总产物并发布
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.config.outputs.release_tag_prefix }}${{ needs.config.outputs.pack_version }}
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          find artifacts -type f \( -name '*.zip' -o -name '*.exe' -o -name '*.msi' -o -name '*.AppImage' -o -name '*.pkg' -o -name '*.tar.gz' \) \
+            -exec cp -f {} release/ \;
+          ls -lh release
+          gh release create "$TAG" release/* \
+            --title "$TAG" \
+            --notes '${{ needs.config.outputs.release_notes }}' \
+            --draft='${{ needs.config.outputs.release_draft }}' \
+            --prerelease='${{ needs.config.outputs.release_prerelease }}' || \
+          gh release upload "$TAG" release/* --clobber

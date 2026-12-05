@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "comment": "本文件只保存 Velopack 打包参数。上游仓库、模块仓库与分支写在 workflow 中，可通过 workflow_dispatch 覆盖。",
+  "velopack": {
+    "dotnetVersion": "8.0.x",
+    "vpkVersion": "latest",
+    "comment_vpkVersion": "latest 表示安装最新版；可改为固定版本号（如 0.5.0）。",
+    "packId": "sm64coopdx",
+    "packTitle": "Super Mario 64 Coop Deluxe",
+    "packAuthors": "sm64coopdx community",
+    "packVersion": "1.0.0",
+    "outputDir": "VelopackReleases",
+    "releaseNotes": "Built from GitHub Actions",
+    "icon": "res/icon.ico",
+    "windows": {
+      "enabled": true,
+      "runtime": "win-x64",
+      "channel": "win",
+      "msi": true,
+      "instLocation": "Either",
+      "mainExe": "sm64coopdx.exe",
+      "packDir": "build/us_pc",
+      "include": [
+        "dynos",
+        "lang",
+        "mods",
+        "palettes",
+        "coop.map",
+        "discord_game_sdk.dll",
+        "sm64coopdx.exe",
+        "coopdx_updater.exe"
+      ],
+      "exclude": [
+        "*.pdb"
+      ]
+    },
+    "linux": {
+      "enabled": true,
+      "runtime": "linux-x64",
+      "channel": "linux",
+      "mainExe": "sm64coopdx",
+      "packDir": "build/us_pc",
+      "include": [
+        "dynos",
+        "lang",
+        "mods",
+        "palettes",
+        "libdiscord_game_sdk.so",
+        "sm64coopdx",
+        "coopdx_updater"
+      ],
+      "exclude": [
+        "*.pdb"
+      ]
+    },
+    "macos": {
+      "enabled": true,
+      "runtime": "osx-arm64",
+      "channel": "osx",
+      "mainExe": "sm64coopdx.app/Contents/MacOS/sm64coopdx",
+      "bundleId": "com.sm64coopdx.game",
+      "packDir": "build/us_pc",
+      "include": [
+        "sm64coopdx.app"
+      ],
+      "exclude": [
+        "*.pdb"
+      ]
+    },
+    "android": {
+      "enabled": false,
+      "comment": "Android 只出 apk，不用 Velopack。"
+    }
+  },
+  "release": {
+    "tagPrefix": "v",
+    "draft": false,
+    "prerelease": false
+  }
+}
