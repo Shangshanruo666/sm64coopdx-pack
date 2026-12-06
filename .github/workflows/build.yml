@@ -332,7 +332,7 @@ jobs:
           set -euo pipefail
           dest='${{ needs.config.outputs.output_dir }}/bundle'
           mkdir -p "$dest"
-          cp '${{ needs.config.outputs.output_dir }}/linux/'*.AppImage "$dest/${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}.AppImage"
+          cp '${{ needs.config.outputs.output_dir }}/linux/'*.AppImage "$dest/${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.AppImage"
       - uses: actions/upload-artifact@v4
         with:
           name: linux-${{ needs.config.outputs.suffix }}
@@ -430,7 +430,7 @@ jobs:
           set -euo pipefail
           dest='${{ needs.config.outputs.output_dir }}/bundle'
           mkdir -p "$dest"
-          cp '${{ needs.config.outputs.output_dir }}/steamos/'*.AppImage "$dest/${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}-SteamOS.AppImage"
+          cp '${{ needs.config.outputs.output_dir }}/steamos/'*.AppImage "$dest/${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }} SteamOS.AppImage"
       - uses: actions/upload-artifact@v4
         with:
           name: steamos-${{ needs.config.outputs.suffix }}
@@ -550,7 +550,7 @@ jobs:
           set -euo pipefail
           dest='${{ needs.config.outputs.output_dir }}/bundle'
           mkdir -p "$dest"
-          cp '${{ needs.config.outputs.output_dir }}/windows/'*.msi "$dest/${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}.msi"
+          cp '${{ needs.config.outputs.output_dir }}/windows/'*.msi "$dest/${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.msi"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-${{ needs.config.outputs.suffix }}
@@ -670,7 +670,7 @@ jobs:
           set -euo pipefail
           dest='${{ needs.config.outputs.output_dir }}/bundle'
           mkdir -p "$dest"
-          cp '${{ needs.config.outputs.output_dir }}/macos-arm/'*.pkg "$dest/${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}-macOS-ARM.pkg"
+          cp '${{ needs.config.outputs.output_dir }}/macos-arm/'*.pkg "$dest/${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }} macOS-ARM.pkg"
       - uses: actions/upload-artifact@v4
         with:
           name: macos-arm-${{ needs.config.outputs.suffix }}
@@ -791,7 +791,7 @@ jobs:
           set -euo pipefail
           dest='${{ needs.config.outputs.output_dir }}/bundle'
           mkdir -p "$dest"
-          cp '${{ needs.config.outputs.output_dir }}/macos-intel/'*.pkg "$dest/${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}-macOS-Intel.pkg"
+          cp '${{ needs.config.outputs.output_dir }}/macos-intel/'*.pkg "$dest/${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }} macOS-Intel.pkg"
       - uses: actions/upload-artifact@v4
         with:
           name: macos-intel-${{ needs.config.outputs.suffix }}
@@ -867,14 +867,14 @@ jobs:
         working-directory: sm64coopdx/build/us_pc
         run: |
           set -euo pipefail
-          cp sm64coopdx.apk '${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}.apk'
+          cp sm64coopdx.apk '${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.apk'
       - uses: actions/upload-artifact@v4
         with:
           name: android-${{ needs.config.outputs.suffix }}
           path: |
             sm64coopdx/build/us_pc/*.zip
             sm64coopdx/build/us_pc/sm64coopdx.apk
-            sm64coopdx/build/us_pc/${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}.apk
+            sm64coopdx/build/us_pc/${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.apk
           retention-days: 1
 
   publish-release:
@@ -915,19 +915,20 @@ jobs:
           find artifacts -type f \( -name '*.zip' -o -name '*.exe' -o -name '*.msi' -o -name '*.AppImage' -o -name '*.pkg' -o -name '*.apk' -o -name '*.tar.gz' \) \
             -exec cp -f {} release/ \;
           ls -lh release
-          # 汇总压缩包：收集所有 packId-packVersion 命名的安装文件
+          # 汇总压缩包：收集所有 packId packVersion 命名的安装文件
           mkdir -p bundle
-          cp -f release/${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}*.msi \
-                release/${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}*.AppImage \
-                release/${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}*.pkg \
-                release/${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}*.apk \
+          prefix='release/${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}'
+          cp -f "$prefix"*.msi \
+                "$prefix"*.AppImage \
+                "$prefix"*.pkg \
+                "$prefix"*.apk \
                 bundle/ 2>/dev/null || true
-          if ! ls bundle/* >/dev/null 2>&1; then echo '::error::没有任何 packId-packVersion 命名的安装文件'; exit 1; fi
-          zip -j '${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}.zip' bundle/*
-          ls -lh '${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}.zip'
-          gh release create "$TAG" release/* '${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}.zip' \
+          if ! ls bundle/* >/dev/null 2>&1; then echo '::error::没有任何 packId packVersion 命名的安装文件'; exit 1; fi
+          zip -j '${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.zip' bundle/*
+          ls -lh '${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.zip'
+          gh release create "$TAG" release/* '${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.zip' \
             --title "$TAG" \
             --notes '${{ needs.config.outputs.release_notes_text }}' \
             --draft='${{ needs.config.outputs.release_draft }}' \
             --prerelease='${{ needs.config.outputs.release_prerelease }}' || \
-          gh release upload "$TAG" release/* '${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}.zip' --clobber
+          gh release upload "$TAG" release/* '${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.zip' --clobber
