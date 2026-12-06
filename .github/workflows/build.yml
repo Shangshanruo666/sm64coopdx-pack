@@ -326,12 +326,20 @@ jobs:
             -r '${{ needs.config.outputs.linux_runtime }}' -c '${{ needs.config.outputs.linux_channel }}' \
             -e '${{ needs.config.outputs.linux_main_exe }}' --releaseNotes '${{ needs.config.outputs.release_notes_file }}' \
             "${exargs[@]}"
+      - name: 重命名安装包
+        working-directory: sm64coopdx
+        run: |
+          set -euo pipefail
+          dest='${{ needs.config.outputs.output_dir }}/bundle'
+          mkdir -p "$dest"
+          cp '${{ needs.config.outputs.output_dir }}/linux/'*.AppImage "$dest/${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}.AppImage"
       - uses: actions/upload-artifact@v4
         with:
           name: linux-${{ needs.config.outputs.suffix }}
           path: |
             sm64coopdx/build/us_pc/*.zip
             sm64coopdx/${{ needs.config.outputs.output_dir }}/linux/*
+            sm64coopdx/${{ needs.config.outputs.output_dir }}/bundle/*
           retention-days: 1
 
   build-steamos:
@@ -416,12 +424,20 @@ jobs:
             -r '${{ needs.config.outputs.steamos_runtime }}' -c '${{ needs.config.outputs.steamos_channel }}' \
             -e '${{ needs.config.outputs.steamos_main_exe }}' --releaseNotes '${{ needs.config.outputs.release_notes_file }}' \
             "${exargs[@]}"
+      - name: 重命名安装包
+        working-directory: sm64coopdx
+        run: |
+          set -euo pipefail
+          dest='${{ needs.config.outputs.output_dir }}/bundle'
+          mkdir -p "$dest"
+          cp '${{ needs.config.outputs.output_dir }}/steamos/'*.AppImage "$dest/${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}-SteamOS.AppImage"
       - uses: actions/upload-artifact@v4
         with:
           name: steamos-${{ needs.config.outputs.suffix }}
           path: |
             sm64coopdx/build/us_pc/*.zip
             sm64coopdx/${{ needs.config.outputs.output_dir }}/steamos/*
+            sm64coopdx/${{ needs.config.outputs.output_dir }}/bundle/*
           retention-days: 1
 
   build-windows:
@@ -527,12 +543,21 @@ jobs:
             --instLocation '${{ needs.config.outputs.win_inst_location }}' \
             --skipVeloAppCheck \
             "${msiflags[@]}" "${exargs[@]}"
+      - name: 重命名安装包
+        working-directory: sm64coopdx
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest='${{ needs.config.outputs.output_dir }}/bundle'
+          mkdir -p "$dest"
+          cp '${{ needs.config.outputs.output_dir }}/windows/'*.msi "$dest/${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}.msi"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-${{ needs.config.outputs.suffix }}
           path: |
             sm64coopdx/build/us_pc/*.zip
             sm64coopdx/${{ needs.config.outputs.output_dir }}/windows/*
+            sm64coopdx/${{ needs.config.outputs.output_dir }}/bundle/*
           retention-days: 1
 
   build-macos-arm:
@@ -639,12 +664,20 @@ jobs:
             -e '${{ needs.config.outputs.osx_arm_main_exe }}' --releaseNotes '${{ needs.config.outputs.release_notes_file }}' \
             --bundleId '${{ needs.config.outputs.osx_arm_bundle_id }}' \
             "${exargs[@]}"
+      - name: 重命名安装包
+        working-directory: sm64coopdx
+        run: |
+          set -euo pipefail
+          dest='${{ needs.config.outputs.output_dir }}/bundle'
+          mkdir -p "$dest"
+          cp '${{ needs.config.outputs.output_dir }}/macos-arm/'*.pkg "$dest/${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}-macOS-ARM.pkg"
       - uses: actions/upload-artifact@v4
         with:
           name: macos-arm-${{ needs.config.outputs.suffix }}
           path: |
             sm64coopdx/build/us_pc/*.zip
             sm64coopdx/${{ needs.config.outputs.output_dir }}/macos-arm/*
+            sm64coopdx/${{ needs.config.outputs.output_dir }}/bundle/*
           retention-days: 1
 
   build-macos-intel:
@@ -752,12 +785,20 @@ jobs:
             -e '${{ needs.config.outputs.osx_intel_main_exe }}' --releaseNotes '${{ needs.config.outputs.release_notes_file }}' \
             --bundleId '${{ needs.config.outputs.osx_intel_bundle_id }}' \
             "${exargs[@]}"
+      - name: 重命名安装包
+        working-directory: sm64coopdx
+        run: |
+          set -euo pipefail
+          dest='${{ needs.config.outputs.output_dir }}/bundle'
+          mkdir -p "$dest"
+          cp '${{ needs.config.outputs.output_dir }}/macos-intel/'*.pkg "$dest/${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}-macOS-Intel.pkg"
       - uses: actions/upload-artifact@v4
         with:
           name: macos-intel-${{ needs.config.outputs.suffix }}
           path: |
             sm64coopdx/build/us_pc/*.zip
             sm64coopdx/${{ needs.config.outputs.output_dir }}/macos-intel/*
+            sm64coopdx/${{ needs.config.outputs.output_dir }}/bundle/*
           retention-days: 1
 
   build-android:
@@ -822,10 +863,18 @@ jobs:
       - name: 打包 zip
         working-directory: sm64coopdx/build/us_pc
         run: zip sm64coopdx_Android_${{ needs.config.outputs.suffix }}.zip sm64coopdx.apk
+      - name: 重命名安装包
+        working-directory: sm64coopdx/build/us_pc
+        run: |
+          set -euo pipefail
+          cp sm64coopdx.apk '${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}.apk'
       - uses: actions/upload-artifact@v4
         with:
           name: android-${{ needs.config.outputs.suffix }}
-          path: sm64coopdx/build/us_pc/*.zip
+          path: |
+            sm64coopdx/build/us_pc/*.zip
+            sm64coopdx/build/us_pc/sm64coopdx.apk
+            sm64coopdx/build/us_pc/${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}.apk
           retention-days: 1
 
   publish-release:
@@ -863,12 +912,22 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release
-          find artifacts -type f \( -name '*.zip' -o -name '*.exe' -o -name '*.msi' -o -name '*.AppImage' -o -name '*.pkg' -o -name '*.tar.gz' \) \
+          find artifacts -type f \( -name '*.zip' -o -name '*.exe' -o -name '*.msi' -o -name '*.AppImage' -o -name '*.pkg' -o -name '*.apk' -o -name '*.tar.gz' \) \
             -exec cp -f {} release/ \;
           ls -lh release
-          gh release create "$TAG" release/* \
+          # 汇总压缩包：收集所有 packId-packVersion 命名的安装文件
+          mkdir -p bundle
+          cp -f release/${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}*.msi \
+                release/${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}*.AppImage \
+                release/${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}*.pkg \
+                release/${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}*.apk \
+                bundle/ 2>/dev/null || true
+          if ! ls bundle/* >/dev/null 2>&1; then echo '::error::没有任何 packId-packVersion 命名的安装文件'; exit 1; fi
+          zip -j '${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}.zip' bundle/*
+          ls -lh '${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}.zip'
+          gh release create "$TAG" release/* '${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}.zip' \
             --title "$TAG" \
             --notes '${{ needs.config.outputs.release_notes_text }}' \
             --draft='${{ needs.config.outputs.release_draft }}' \
             --prerelease='${{ needs.config.outputs.release_prerelease }}' || \
-          gh release upload "$TAG" release/* --clobber
+          gh release upload "$TAG" release/* '${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}.zip' --clobber
