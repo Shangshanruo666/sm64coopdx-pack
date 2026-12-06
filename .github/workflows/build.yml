@@ -97,10 +97,8 @@ jobs:
       linux_icon: ${{ steps.cfg.outputs.linux_icon }}
       macos_arm_icon: ${{ steps.cfg.outputs.macos_arm_icon }}
       macos_intel_icon: ${{ steps.cfg.outputs.macos_intel_icon }}
-      win_runtime: ${{ steps.cfg.outputs.win_runtime }}
-      win_channel: ${{ steps.cfg.outputs.win_channel }}
-      win_msi: ${{ steps.cfg.outputs.win_msi }}
-      win_inst_location: ${{ steps.cfg.outputs.win_inst_location }}
+      win_app_id: ${{ steps.cfg.outputs.win_app_id }}
+      win_default_dir_name: ${{ steps.cfg.outputs.win_default_dir_name }}
       win_main_exe: ${{ steps.cfg.outputs.win_main_exe }}
       win_pack_dir: ${{ steps.cfg.outputs.win_pack_dir }}
       win_include: ${{ steps.cfg.outputs.win_include }}
@@ -201,10 +199,8 @@ jobs:
           emit steamos_pack_dir "$(get velopack.steamos.packDir)"
           emit steamos_include "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"]["steamos"]["include"]))' "$cfg")"
           emit steamos_exclude "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"]["steamos"]["exclude"]))' "$cfg")"
-          emit win_runtime "$(get velopack.windows.runtime)"
-          emit win_channel "$(get velopack.windows.channel)"
-          emit win_msi "$(get velopack.windows.msi)"
-          emit win_inst_location "$(get velopack.windows.instLocation)"
+          emit win_app_id "$(get velopack.windows.appId)"
+          emit win_default_dir_name "$(get velopack.windows.defaultDirName)"
           emit win_main_exe "$(get velopack.windows.mainExe)"
           emit win_pack_dir "$(get velopack.windows.packDir)"
           emit win_include "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"]["windows"]["include"]))' "$cfg")"
@@ -496,30 +492,14 @@ jobs:
         working-directory: sm64coopdx/build/us_pc
         shell: msys2 {0}
         run: zip -r sm64coopdx_Windows_${{ needs.config.outputs.suffix }}.zip dynos lang mods palettes coop.map discord_game_sdk.dll sm64coopdx.exe coopdx_updater.exe
-      - name: 安装 .NET
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '${{ needs.config.outputs.dotnet_version }}'
-
-      - name: 安装 Velopack
-        shell: bash
-        run: |
-          vpk_version='${{ needs.config.outputs.vpk_version }}'
-          if [ -n "$vpk_version" ] && [ "$vpk_version" != 'latest' ]; then
-            dotnet tool install -g vpk --version "$vpk_version" || dotnet tool update -g vpk --version "$vpk_version"
-          else
-            dotnet tool install -g vpk || dotnet tool update -g vpk
-          fi
-          export PATH="$HOME/.dotnet/tools:$PATH"
-          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
-      - name: Velopack 打包（Setup.exe + MSI）
+      - name: 准备 Inno Setup 打包目录
         working-directory: sm64coopdx
         shell: msys2 {0}
         run: |
           set -euo pipefail
-          export PATH="/c/Users/runneradmin/.dotnet/tools:$HOME/.dotnet/tools:$PATH"
-          printf '%s\n' '${{ needs.config.outputs.release_notes_text }}' > '${{ needs.config.outputs.release_notes_file }}'
-          packdir=$(mktemp -d)
+          packdir='${{ needs.config.outputs.output_dir }}/windows/pack'
+          rm -rf "$packdir"
+          mkdir -p "$packdir"
           python3 - "$packdir" '${{ needs.config.outputs.win_include }}' <<'PY'
           import json, os, shutil, sys
           dst, include = sys.argv[1], json.loads(sys.argv[2])
@@ -529,20 +509,62 @@ jobs:
               elif os.path.isfile(src): shutil.copy2(src, os.path.join(dst, name))
               else: print('::warning::缺少打包内容: ' + src)
           PY
-          exclude='${{ needs.config.outputs.win_exclude }}'
-          exargs=()
-          while IFS= read -r pat; do [ -n "$pat" ] && exargs+=(--exclude "$pat"); done < <(python3 -c 'import json,sys; print("\n".join(json.loads(sys.argv[1])))' "$exclude")
-          msiflags=()
-          [ '${{ needs.config.outputs.win_msi }}' = 'true' ] && msiflags+=(--msi) || true
-          vpk pack -u '${{ needs.config.outputs.pack_id }}' -v '${{ needs.config.outputs.pack_version }}' \
-            -p "$packdir" -o '${{ needs.config.outputs.output_dir }}/windows' \
-            --packTitle '${{ needs.config.outputs.pack_title }}' --packAuthors '${{ needs.config.outputs.pack_authors }}' \
-            -r '${{ needs.config.outputs.win_runtime }}' -c '${{ needs.config.outputs.win_channel }}' \
-            -e '${{ needs.config.outputs.win_main_exe }}' --releaseNotes '${{ needs.config.outputs.release_notes_file }}' \
-            --icon '${{ needs.config.outputs.win_icon }}' \
-            --instLocation '${{ needs.config.outputs.win_inst_location }}' \
-            --skipVeloAppCheck \
-            "${msiflags[@]}" "${exargs[@]}"
+      - name: 生成 Inno Setup 脚本
+        working-directory: sm64coopdx
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          cat > installer.iss <<'EOF'
+          [Setup]
+          AppId=${{ needs.config.outputs.win_app_id }}
+          AppName=${{ needs.config.outputs.pack_title }}
+          AppVersion=${{ needs.config.outputs.pack_version }}
+          AppPublisher=${{ needs.config.outputs.pack_authors }}
+          DefaultDirName=${{ needs.config.outputs.win_default_dir_name }}
+          DefaultGroupName=${{ needs.config.outputs.pack_title }}
+          UninstallDisplayName=${{ needs.config.outputs.pack_title }}
+          SetupIconFile=${{ needs.config.outputs.win_icon }}
+          OutputDir=${{ needs.config.outputs.output_dir }}/windows
+          OutputBaseFilename=${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}-setup
+          Compression=lzma2/max
+          SolidCompression=yes
+          ArchitecturesInstallIn64BitMode=x64compatible
+          Architectures=x64compatible
+          WizardStyle=modern
+          PrivilegesRequiredOverridesAllowed=dialog commandline
+
+          [Languages]
+          Name: "chinesesimplified"; MessagesFile: "ChineseSimplified.isl"
+
+          [Files]
+          Source: "${{ needs.config.outputs.output_dir }}/windows/pack\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+
+          [Icons]
+          Name: "{group}\${{ needs.config.outputs.pack_title }}"; Filename: "{app}\${{ needs.config.outputs.win_main_exe }}"
+          Name: "{autodesktop}\${{ needs.config.outputs.pack_title }}"; Filename: "{app}\${{ needs.config.outputs.win_main_exe }}"; Tasks: desktopicon
+
+          [Tasks]
+          Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加任务："
+
+          [Run]
+          Filename: "{app}\${{ needs.config.outputs.win_main_exe }}"; Description: "运行 ${{ needs.config.outputs.pack_title }}"; Flags: nowait postinstall skipifsilent
+
+          [UninstallDelete]
+          Type: filesandordirs; Name: "{app}\dynos"
+          Type: filesandordirs; Name: "{app}\mods"
+          EOF
+          # GitHub Actions 的 heredoc 缩进会被保留，去掉行首空格保证 iss 语法干净
+          sed -i 's/^          //' installer.iss
+          cat installer.iss
+      - name: 下载简体中文安装界面语言包
+        working-directory: sm64coopdx
+        shell: msys2 {0}
+        run: |
+          # Inno Setup 6 官方不含简体中文（Unofficial 目录无 Chinese），从社区翻译仓库下载
+          curl -LSs -o ChineseSimplified.isl "https://raw.githubusercontent.com/kira-96/Inno-Setup-Chinese-Simplified-Translation/main/ChineseSimplified.isl"
+      - name: Inno Setup 编译
+        shell: cmd
+        run: '"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" sm64coopdx\installer.iss'
       - name: 重命名安装包
         working-directory: sm64coopdx
         shell: bash
@@ -550,7 +572,7 @@ jobs:
           set -euo pipefail
           dest='${{ needs.config.outputs.output_dir }}/bundle'
           mkdir -p "$dest"
-          cp '${{ needs.config.outputs.output_dir }}/windows/'*.msi "$dest/${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.msi"
+          cp '${{ needs.config.outputs.output_dir }}/windows/'*-setup.exe "$dest/${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-${{ needs.config.outputs.suffix }}
@@ -908,7 +930,7 @@ jobs:
           set -euo pipefail
           mkdir -p bundle
           # 收集各构建 job 上传的命名安装文件（各平台 bundle 目录）
-          find artifacts -path '*/bundle/*' \( -name '*.msi' -o -name '*.AppImage' -o -name '*.pkg' \) -exec cp -f {} bundle/ \;
+          find artifacts -path '*/bundle/*' \( -name '*.exe' -o -name '*.AppImage' -o -name '*.pkg' \) -exec cp -f {} bundle/ \;
           find artifacts -name '*.apk' ! -name 'sm64coopdx.apk' -exec cp -f {} bundle/ \;
           if ! ls bundle/* >/dev/null 2>&1; then echo '::error::没有收集到任何命名安装文件'; exit 1; fi
           ls -lh bundle
@@ -957,7 +979,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release
-          find artifacts -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.AppImage' -o -name '*.pkg' -o -name '*.tar.gz' \) \
+          find artifacts -type f \( -name '*-setup.exe' -o -name '*.AppImage' -o -name '*.pkg' -o -name '*.tar.gz' \) \
             -exec cp -f {} release/ \;
           # apk 只取命名版（排除 sm64coopdx.apk 与平台 zip 内文件）
           find artifacts -name '*.apk' ! -name 'sm64coopdx.apk' -exec cp -f {} release/ \;
@@ -973,9 +995,9 @@ jobs:
           TAG: ${{ needs.config.outputs.release_tag_prefix }}${{ needs.config.outputs.pack_version }}
         run: |
           set -euo pipefail
-          gh release create "$TAG" release/*.msi release/*.AppImage release/*.pkg release/*.apk bundle/* \
+          gh release create "$TAG" release/*-setup.exe release/*.AppImage release/*.pkg release/*.apk bundle/* \
             --title "$TAG" \
             --notes '${{ needs.config.outputs.release_notes_text }}' \
             --draft='${{ needs.config.outputs.release_draft }}' \
             --prerelease='${{ needs.config.outputs.release_prerelease }}' || \
-          gh release upload "$TAG" release/*.msi release/*.AppImage release/*.pkg release/*.apk bundle/* --clobber
+          gh release upload "$TAG" release/*-setup.exe release/*.AppImage release/*.pkg release/*.apk bundle/* --clobber
