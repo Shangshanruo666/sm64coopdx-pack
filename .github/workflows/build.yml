@@ -902,13 +902,12 @@ jobs:
         needs.build-android.result == 'success'
       }}
     steps:
+      - name: 检出仓库（gh 需要 git 上下文确定 owner/repo）
+        uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
-      - name: 汇总产物并发布
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ needs.config.outputs.release_tag_prefix }}${{ needs.config.outputs.pack_version }}
+      - name: 汇总产物
         run: |
           set -euo pipefail
           mkdir -p release
@@ -926,9 +925,21 @@ jobs:
           if ! ls bundle/* >/dev/null 2>&1; then echo '::error::没有任何 packId packVersion 命名的安装文件'; exit 1; fi
           zip -j '${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.zip' bundle/*
           ls -lh '${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.zip'
-          gh release create "$TAG" release/* '${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.zip' \
+      - name: 上传汇总压缩包为 Action 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundle-${{ needs.config.outputs.suffix }}
+          path: '${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.zip'
+          retention-days: 1
+      - name: 发布 Release（仅上传命名安装文件）
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.config.outputs.release_tag_prefix }}${{ needs.config.outputs.pack_version }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" release/*.msi release/*.AppImage release/*.pkg release/*.apk \
             --title "$TAG" \
             --notes '${{ needs.config.outputs.release_notes_text }}' \
             --draft='${{ needs.config.outputs.release_draft }}' \
             --prerelease='${{ needs.config.outputs.release_prerelease }}' || \
-          gh release upload "$TAG" release/* '${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.zip' --clobber
+          gh release upload "$TAG" release/*.msi release/*.AppImage release/*.pkg release/*.apk --clobber
