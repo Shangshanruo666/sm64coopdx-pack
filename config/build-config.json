@@ -5,7 +5,7 @@
     "dotnetVersion": "10.0.x",
     "vpkVersion": "1.2.161",
     "comment_vpkVersion": "要更新到新版，改这里即可；留空表示安装最新版。",
-    "packId": "shangshanruo666.sm64coopdxcnsv",
+    "packId": "SM64CoopDX-Chinese",
     "packTitle": "超级马力欧64 CoopDX",
     "packAuthors": "Shangshanruo666",
     "packVersion": "1.5.1-cn.1.1.0",
