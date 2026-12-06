@@ -522,16 +522,20 @@ jobs:
           AppPublisher=${{ needs.config.outputs.pack_authors }}
           DefaultDirName=${{ needs.config.outputs.win_default_dir_name }}
           DefaultGroupName=${{ needs.config.outputs.pack_title }}
+          DisableProgramGroupPage=yes
           UninstallDisplayName=${{ needs.config.outputs.pack_title }}
+          UninstallDisplayIcon={app}\${{ needs.config.outputs.win_main_exe }}
           SetupIconFile=${{ needs.config.outputs.win_icon }}
           OutputDir=${{ needs.config.outputs.output_dir }}/windows
           OutputBaseFilename=${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}-setup
           Compression=lzma2/max
           SolidCompression=yes
+          ArchitecturesAllowed=x64compatible
           ArchitecturesInstallIn64BitMode=x64compatible
-          Architectures=x64compatible
           WizardStyle=modern
           PrivilegesRequiredOverridesAllowed=dialog commandline
+          SetupLogging=yes
+          RestartIfNeededByRun=no
 
           [Languages]
           Name: "chinesesimplified"; MessagesFile: "ChineseSimplified.isl"
@@ -540,14 +544,15 @@ jobs:
           Source: "${{ needs.config.outputs.output_dir }}/windows/pack\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
           [Icons]
-          Name: "{group}\${{ needs.config.outputs.pack_title }}"; Filename: "{app}\${{ needs.config.outputs.win_main_exe }}"
-          Name: "{autodesktop}\${{ needs.config.outputs.pack_title }}"; Filename: "{app}\${{ needs.config.outputs.win_main_exe }}"; Tasks: desktopicon
+          Name: "{group}\${{ needs.config.outputs.pack_title }}"; Filename: "{app}\${{ needs.config.outputs.win_main_exe }}"; WorkingDir: "{app}"
+          Name: "{group}\卸载 ${{ needs.config.outputs.pack_title }}"; Filename: "{uninstallexe}"
+          Name: "{autodesktop}\${{ needs.config.outputs.pack_title }}"; Filename: "{app}\${{ needs.config.outputs.win_main_exe }}"; WorkingDir: "{app}"; Tasks: desktopicon
 
           [Tasks]
           Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加任务："
 
           [Run]
-          Filename: "{app}\${{ needs.config.outputs.win_main_exe }}"; Description: "运行 ${{ needs.config.outputs.pack_title }}"; Flags: nowait postinstall skipifsilent
+          Filename: "{app}\${{ needs.config.outputs.win_main_exe }}"; WorkingDir: "{app}"; Description: "运行 ${{ needs.config.outputs.pack_title }}"; Flags: nowait postinstall skipifsilent
 
           [UninstallDelete]
           Type: filesandordirs; Name: "{app}\dynos"
