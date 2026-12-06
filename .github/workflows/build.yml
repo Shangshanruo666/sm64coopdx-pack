@@ -877,6 +877,50 @@ jobs:
             sm64coopdx/build/us_pc/${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.apk
           retention-days: 1
 
+  collect-bundle:
+    name: 汇总安装包
+    needs:
+      - config
+      - build-linux
+      - build-steamos
+      - build-windows
+      - build-macos-arm
+      - build-macos-intel
+      - build-android
+    runs-on: ubuntu-22.04
+    if: >-
+      ${{
+        !cancelled() &&
+        needs.build-linux.result == 'success' &&
+        needs.build-steamos.result == 'success' &&
+        needs.build-windows.result == 'success' &&
+        needs.build-macos-arm.result == 'success' &&
+        needs.build-macos-intel.result == 'success' &&
+        needs.build-android.result == 'success'
+      }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: '!bundle-*'
+      - name: 打包汇总压缩包
+        run: |
+          set -euo pipefail
+          mkdir -p bundle
+          # 收集各构建 job 上传的命名安装文件（各平台 bundle 目录）
+          find artifacts -path '*/bundle/*' \( -name '*.msi' -o -name '*.AppImage' -o -name '*.pkg' \) -exec cp -f {} bundle/ \;
+          find artifacts -name '*.apk' ! -name 'sm64coopdx.apk' -exec cp -f {} bundle/ \;
+          if ! ls bundle/* >/dev/null 2>&1; then echo '::error::没有收集到任何命名安装文件'; exit 1; fi
+          ls -lh bundle
+          zip -j '${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.zip' bundle/*
+          ls -lh '${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.zip'
+      - name: 上传汇总压缩包为 Action 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundle-${{ needs.config.outputs.suffix }}
+          path: '${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.zip'
+          retention-days: 1
+
   publish-release:
     name: 发布 Release
     needs:
@@ -887,6 +931,7 @@ jobs:
       - build-macos-arm
       - build-macos-intel
       - build-android
+      - collect-bundle
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -894,6 +939,7 @@ jobs:
       ${{
         inputs.publish == true &&
         !cancelled() &&
+        needs.collect-bundle.result == 'success' &&
         needs.build-linux.result == 'success' &&
         needs.build-steamos.result == 'success' &&
         needs.build-windows.result == 'success' &&
@@ -911,35 +957,25 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release
-          find artifacts -type f \( -name '*.zip' -o -name '*.exe' -o -name '*.msi' -o -name '*.AppImage' -o -name '*.pkg' -o -name '*.apk' -o -name '*.tar.gz' \) \
+          find artifacts -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.AppImage' -o -name '*.pkg' -o -name '*.tar.gz' \) \
             -exec cp -f {} release/ \;
+          # apk 只取命名版（排除 sm64coopdx.apk 与平台 zip 内文件）
+          find artifacts -name '*.apk' ! -name 'sm64coopdx.apk' -exec cp -f {} release/ \;
           ls -lh release
-          # 汇总压缩包：收集所有 packId packVersion 命名的安装文件
+          # 收集 collect-bundle 已打好的汇总压缩包
           mkdir -p bundle
-          prefix='release/${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}'
-          cp -f "$prefix"*.msi \
-                "$prefix"*.AppImage \
-                "$prefix"*.pkg \
-                "$prefix"*.apk \
-                bundle/ 2>/dev/null || true
-          if ! ls bundle/* >/dev/null 2>&1; then echo '::error::没有任何 packId packVersion 命名的安装文件'; exit 1; fi
-          zip -j '${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.zip' bundle/*
-          ls -lh '${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.zip'
-      - name: 上传汇总压缩包为 Action 产物
-        uses: actions/upload-artifact@v4
-        with:
-          name: bundle-${{ needs.config.outputs.suffix }}
-          path: '${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.zip'
-          retention-days: 1
-      - name: 发布 Release（仅上传命名安装文件）
+          find artifacts -path '*bundle-*/*' -name '*.zip' -exec cp -f {} bundle/ \;
+          if ! ls bundle/* >/dev/null 2>&1; then echo '::error::没有收集到汇总压缩包'; exit 1; fi
+          ls -lh bundle
+      - name: 发布 Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.config.outputs.release_tag_prefix }}${{ needs.config.outputs.pack_version }}
         run: |
           set -euo pipefail
-          gh release create "$TAG" release/*.msi release/*.AppImage release/*.pkg release/*.apk \
+          gh release create "$TAG" release/*.msi release/*.AppImage release/*.pkg release/*.apk bundle/* \
             --title "$TAG" \
             --notes '${{ needs.config.outputs.release_notes_text }}' \
             --draft='${{ needs.config.outputs.release_draft }}' \
             --prerelease='${{ needs.config.outputs.release_prerelease }}' || \
-          gh release upload "$TAG" release/*.msi release/*.AppImage release/*.pkg release/*.apk --clobber
+          gh release upload "$TAG" release/*.msi release/*.AppImage release/*.pkg release/*.apk bundle/* --clobber
