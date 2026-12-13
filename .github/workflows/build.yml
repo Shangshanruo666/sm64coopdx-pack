@@ -21,6 +21,7 @@ on:
         options:
           - '原版'
           - 'Shangshanruo port'
+          - '不安装'
       desktop_url:
         description: '桌面上游 URL 覆盖（留空用 JSON 默认值）'
         type: string
@@ -237,7 +238,7 @@ jobs:
           emit dotnet_version "$(get velopack.dotnetVersion)"
           sfx=vanilla; [ "${IS_CHINESE}" = 'true' ] && sfx=chinese
           dm=off; [ "${USE_DJUI_MODERN}" = 'true' ] && dm=on
-          iq=on
+          iq=on; [ "${SM64IQUEDX_SOURCE}" = '不安装' ] && iq=off
           emit suffix "${sfx}-djui_${dm}-iqdx_${iq}"
       - name: 打印解析结果
         run: |
@@ -266,6 +267,7 @@ jobs:
             *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh" | bash -s '${{ needs.config.outputs.djui_modern_ref }}' ;;
           esac
       - name: 安装 sm64iquedx
+        if: env.SM64IQUEDX_SOURCE != '不安装'
         env:
           SM64IQUEDX_URL: ${{ needs.config.outputs.sm64iquedx_url }}
           SM64IQUEDX_REF: ${{ needs.config.outputs.sm64iquedx_ref }}
@@ -359,6 +361,7 @@ jobs:
             *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh" | bash -s '${{ needs.config.outputs.djui_modern_ref }}' ;;
           esac
       - name: 安装 sm64iquedx
+        if: env.SM64IQUEDX_SOURCE != '不安装'
         env:
           SM64IQUEDX_URL: ${{ needs.config.outputs.sm64iquedx_url }}
           SM64IQUEDX_REF: ${{ needs.config.outputs.sm64iquedx_ref }}
@@ -463,6 +466,7 @@ jobs:
             *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh" | bash -s '${{ needs.config.outputs.djui_modern_ref }}' ;;
           esac
       - name: 安装 sm64iquedx
+        if: env.SM64IQUEDX_SOURCE != '不安装'
         shell: msys2 {0}
         env:
           SM64IQUEDX_URL: ${{ needs.config.outputs.sm64iquedx_url }}
@@ -612,6 +616,7 @@ jobs:
             *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh" | bash -s '${{ needs.config.outputs.djui_modern_ref }}' ;;
           esac
       - name: 安装 sm64iquedx
+        if: env.SM64IQUEDX_SOURCE != '不安装'
         env:
           SM64IQUEDX_URL: ${{ needs.config.outputs.sm64iquedx_url }}
           SM64IQUEDX_REF: ${{ needs.config.outputs.sm64iquedx_ref }}
@@ -730,6 +735,7 @@ jobs:
             *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh" | bash -s '${{ needs.config.outputs.djui_modern_ref }}' ;;
           esac
       - name: 安装 sm64iquedx
+        if: env.SM64IQUEDX_SOURCE != '不安装'
         env:
           SM64IQUEDX_URL: ${{ needs.config.outputs.sm64iquedx_url }}
           SM64IQUEDX_REF: ${{ needs.config.outputs.sm64iquedx_ref }}
@@ -841,6 +847,7 @@ jobs:
             *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh" | bash -s '${{ needs.config.outputs.djui_modern_ref }}' --android ;;
           esac
       - name: 安装 sm64iquedx
+        if: env.SM64IQUEDX_SOURCE != '不安装'
         env:
           SM64IQUEDX_URL: ${{ needs.config.outputs.sm64iquedx_url }}
           SM64IQUEDX_REF: ${{ needs.config.outputs.sm64iquedx_ref }}

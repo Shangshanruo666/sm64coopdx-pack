@@ -25,6 +25,11 @@ REF="${SM64IQUEDX_REF:-main}"
 CHINESE="${IS_CHINESE:-true}"
 DJUI="${USE_DJUI_MODERN:-true}"
 
+if [ "$SOURCE" = '不安装' ]; then
+  echo "sm64iquedx: 选择不安装，跳过"
+  exit 0
+fi
+
 TREE_ABS="$(cd "$TREE_DIR" && pwd)"
 
 if [ "$SOURCE" = '原版' ]; then
