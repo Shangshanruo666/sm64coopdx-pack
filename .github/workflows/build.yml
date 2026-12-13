@@ -14,10 +14,13 @@ on:
         description: '安装 djui_modern 界面模块'
         type: boolean
         default: true
-      sm64iquedx:
-        description: '安装 sm64iquedx 中文文本模块'
-        type: boolean
-        default: true
+      sm64iquedx_source:
+        description: 'sm64iquedx 模块来源'
+        type: choice
+        default: '原版'
+        options:
+          - '原版'
+          - 'Shangshanruo port'
       desktop_url:
         description: '桌面上游 URL 覆盖（留空用 JSON 默认值）'
         type: string
@@ -69,7 +72,7 @@ concurrency:
 env:
   IS_CHINESE: ${{ github.event.inputs.upstream == '原版' && 'false' || 'true' }}
   USE_DJUI_MODERN: ${{ github.event.inputs.djui_modern == 'false' && 'false' || 'true' }}
-  USE_SM64IQUEDX: ${{ github.event.inputs.sm64iquedx == 'false' && 'false' || 'true' }}
+  SM64IQUEDX_SOURCE: ${{ github.event.inputs.sm64iquedx_source || '原版' }}
 
 jobs:
   config:
@@ -85,7 +88,7 @@ jobs:
       djui_modern_install_base: ${{ steps.cfg.outputs.djui_modern_install_base }}
       sm64iquedx_url: ${{ steps.cfg.outputs.sm64iquedx_url }}
       sm64iquedx_ref: ${{ steps.cfg.outputs.sm64iquedx_ref }}
-      sm64iquedx_install_base: ${{ steps.cfg.outputs.sm64iquedx_install_base }}
+
       pack_id: ${{ steps.cfg.outputs.pack_id }}
       pack_title: ${{ steps.cfg.outputs.pack_title }}
       pack_authors: ${{ steps.cfg.outputs.pack_authors }}
@@ -157,7 +160,9 @@ jobs:
             a_url='https://github.com/ManIsCat2/sm64coopdx.git'; a_ref='android'
           fi
           dm_url='https://github.com/Shangshanruo666/djui_modern.git'; dm_ref='main'
-          iq_url='https://github.com/Shangshanruo666/sm64iquedx.git'; iq_ref='main'
+          # sm64iquedx 来源：原版（Toad114514）为默认，Shangshanruo port 可选
+          iq_url='https://github.com/Toad114514/sm64iquedx.git'; iq_ref='main'
+          [ "${SM64IQUEDX_SOURCE}" = 'Shangshanruo port' ] && iq_url='https://github.com/Shangshanruo666/sm64iquedx.git'
           d_url=$(override '${{ inputs.desktop_url }}' "$d_url" "$d_url")
           d_ref=$(override '${{ inputs.desktop_ref }}' "$d_ref" "$d_ref")
           a_url=$(override '${{ inputs.android_url }}' "$a_url" "$a_url")
@@ -182,7 +187,7 @@ jobs:
           emit android_url "$a_url"; emit android_ref "$a_ref"
           emit djui_modern_url "$dm_url"; emit djui_modern_ref "$dm_ref"
           emit sm64iquedx_url "$iq_url"; emit sm64iquedx_ref "$iq_ref"
-          emit djui_modern_install_base "$dm_install_base"; emit sm64iquedx_install_base "$iq_install_base"
+          emit djui_modern_install_base "$dm_install_base"
           emit pack_id "$(get velopack.packId)"
           emit pack_title "$(get velopack.packTitle)"
           emit pack_authors "$(get velopack.packAuthors)"
@@ -232,7 +237,7 @@ jobs:
           emit dotnet_version "$(get velopack.dotnetVersion)"
           sfx=vanilla; [ "${IS_CHINESE}" = 'true' ] && sfx=chinese
           dm=off; [ "${USE_DJUI_MODERN}" = 'true' ] && dm=on
-          iq=off; [ "${USE_SM64IQUEDX}" = 'true' ] && iq=on
+          iq=on
           emit suffix "${sfx}-djui_${dm}-iqdx_${iq}"
       - name: 打印解析结果
         run: |
@@ -246,6 +251,7 @@ jobs:
     runs-on: ubuntu-22.04
     if: ${{ needs.config.result == 'success' && (github.event_name != 'push' || contains(github.event.head_commit.message, '[build]')) && github.event.pull_request.draft == false }}
     steps:
+      - uses: actions/checkout@v4
       - name: Clone 上游
         run: git clone --depth 1 --branch '${{ needs.config.outputs.desktop_ref }}' '${{ needs.config.outputs.desktop_url }}' sm64coopdx
       - name: 安装依赖
@@ -260,16 +266,10 @@ jobs:
             *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh" | bash -s '${{ needs.config.outputs.djui_modern_ref }}' ;;
           esac
       - name: 安装 sm64iquedx
-        if: env.USE_SM64IQUEDX == 'true'
-        working-directory: sm64coopdx
-        run: |
-          install_url='${{ needs.config.outputs.sm64iquedx_install_base }}'
-          iq_extra=()
-          [ "$USE_DJUI_MODERN" = 'true' ] && iq_extra+=(--djui_modern)
-          case "$install_url" in
-            *raw.githubusercontent.com/*) curl -LSs "$install_url" | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' "${iq_extra[@]}" ;;
-            *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.sm64iquedx_ref }}/install.sh" | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' "${iq_extra[@]}" ;;
-          esac
+        env:
+          SM64IQUEDX_URL: ${{ needs.config.outputs.sm64iquedx_url }}
+          SM64IQUEDX_REF: ${{ needs.config.outputs.sm64iquedx_ref }}
+        run: bash scripts/install-sm64iquedx.sh sm64coopdx 0
       - name: 编译
         working-directory: sm64coopdx
         run: make -j$(nproc)
@@ -344,6 +344,7 @@ jobs:
     runs-on: ubuntu-22.04
     if: ${{ needs.config.result == 'success' && (github.event_name != 'push' || contains(github.event.head_commit.message, '[build]')) && github.event.pull_request.draft == false }}
     steps:
+      - uses: actions/checkout@v4
       - name: Clone 上游
         run: git clone --depth 1 --branch '${{ needs.config.outputs.desktop_ref }}' '${{ needs.config.outputs.desktop_url }}' sm64coopdx
       - name: 安装依赖
@@ -358,16 +359,10 @@ jobs:
             *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh" | bash -s '${{ needs.config.outputs.djui_modern_ref }}' ;;
           esac
       - name: 安装 sm64iquedx
-        if: env.USE_SM64IQUEDX == 'true'
-        working-directory: sm64coopdx
-        run: |
-          install_url='${{ needs.config.outputs.sm64iquedx_install_base }}'
-          iq_extra=()
-          [ "$USE_DJUI_MODERN" = 'true' ] && iq_extra+=(--djui_modern)
-          case "$install_url" in
-            *raw.githubusercontent.com/*) curl -LSs "$install_url" | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' "${iq_extra[@]}" ;;
-            *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.sm64iquedx_ref }}/install.sh" | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' "${iq_extra[@]}" ;;
-          esac
+        env:
+          SM64IQUEDX_URL: ${{ needs.config.outputs.sm64iquedx_url }}
+          SM64IQUEDX_REF: ${{ needs.config.outputs.sm64iquedx_ref }}
+        run: bash scripts/install-sm64iquedx.sh sm64coopdx 0
       - name: 编译
         working-directory: sm64coopdx
         run: make -j$(nproc) HANDHELD=1
@@ -445,6 +440,7 @@ jobs:
       MSYSTEM: MINGW64
       CHERE_INVOKING: '1'
     steps:
+      - uses: actions/checkout@v4
       - name: Clone 上游
         shell: bash
         run: git clone --depth 1 --branch '${{ needs.config.outputs.desktop_ref }}' '${{ needs.config.outputs.desktop_url }}' sm64coopdx
@@ -467,17 +463,11 @@ jobs:
             *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh" | bash -s '${{ needs.config.outputs.djui_modern_ref }}' ;;
           esac
       - name: 安装 sm64iquedx
-        if: env.USE_SM64IQUEDX == 'true'
-        working-directory: sm64coopdx
         shell: msys2 {0}
-        run: |
-          install_url='${{ needs.config.outputs.sm64iquedx_install_base }}'
-          iq_extra=()
-          [ "$USE_DJUI_MODERN" = 'true' ] && iq_extra+=(--djui_modern)
-          case "$install_url" in
-            *raw.githubusercontent.com/*) curl -LSs "$install_url" | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' "${iq_extra[@]}" ;;
-            *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.sm64iquedx_ref }}/install.sh" | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' "${iq_extra[@]}" ;;
-          esac
+        env:
+          SM64IQUEDX_URL: ${{ needs.config.outputs.sm64iquedx_url }}
+          SM64IQUEDX_REF: ${{ needs.config.outputs.sm64iquedx_ref }}
+        run: bash scripts/install-sm64iquedx.sh sm64coopdx 0
       - name: 编译
         working-directory: sm64coopdx
         shell: msys2 {0}
@@ -591,6 +581,7 @@ jobs:
     runs-on: macos-26
     if: ${{ needs.config.result == 'success' && (github.event_name != 'push' || contains(github.event.head_commit.message, '[build]')) && github.event.pull_request.draft == false }}
     steps:
+      - uses: actions/checkout@v4
       - name: Clone 上游
         run: git clone --depth 1 --branch '${{ needs.config.outputs.desktop_ref }}' '${{ needs.config.outputs.desktop_url }}' sm64coopdx
       - name: 安装依赖
@@ -621,16 +612,10 @@ jobs:
             *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh" | bash -s '${{ needs.config.outputs.djui_modern_ref }}' ;;
           esac
       - name: 安装 sm64iquedx
-        if: env.USE_SM64IQUEDX == 'true'
-        working-directory: sm64coopdx
-        run: |
-          install_url='${{ needs.config.outputs.sm64iquedx_install_base }}'
-          iq_extra=()
-          [ "$USE_DJUI_MODERN" = 'true' ] && iq_extra+=(--djui_modern)
-          case "$install_url" in
-            *raw.githubusercontent.com/*) curl -LSs "$install_url" | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' "${iq_extra[@]}" ;;
-            *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.sm64iquedx_ref }}/install.sh" | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' "${iq_extra[@]}" ;;
-          esac
+        env:
+          SM64IQUEDX_URL: ${{ needs.config.outputs.sm64iquedx_url }}
+          SM64IQUEDX_REF: ${{ needs.config.outputs.sm64iquedx_ref }}
+        run: bash scripts/install-sm64iquedx.sh sm64coopdx 0
       - name: 编译
         working-directory: sm64coopdx
         run: |
@@ -711,6 +696,7 @@ jobs:
     runs-on: macos-15-intel
     if: ${{ needs.config.result == 'success' && (github.event_name != 'push' || contains(github.event.head_commit.message, '[build]')) && github.event.pull_request.draft == false }}
     steps:
+      - uses: actions/checkout@v4
       - name: Clone 上游
         run: git clone --depth 1 --branch '${{ needs.config.outputs.desktop_ref }}' '${{ needs.config.outputs.desktop_url }}' sm64coopdx
       - name: 安装依赖
@@ -744,16 +730,10 @@ jobs:
             *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh" | bash -s '${{ needs.config.outputs.djui_modern_ref }}' ;;
           esac
       - name: 安装 sm64iquedx
-        if: env.USE_SM64IQUEDX == 'true'
-        working-directory: sm64coopdx
-        run: |
-          install_url='${{ needs.config.outputs.sm64iquedx_install_base }}'
-          iq_extra=()
-          [ "$USE_DJUI_MODERN" = 'true' ] && iq_extra+=(--djui_modern)
-          case "$install_url" in
-            *raw.githubusercontent.com/*) curl -LSs "$install_url" | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' "${iq_extra[@]}" ;;
-            *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.sm64iquedx_ref }}/install.sh" | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' "${iq_extra[@]}" ;;
-          esac
+        env:
+          SM64IQUEDX_URL: ${{ needs.config.outputs.sm64iquedx_url }}
+          SM64IQUEDX_REF: ${{ needs.config.outputs.sm64iquedx_ref }}
+        run: bash scripts/install-sm64iquedx.sh sm64coopdx 0
       - name: 编译
         working-directory: sm64coopdx
         run: gmake OSX_BUILD=1 -j$(sysctl -n hw.ncpu)
@@ -832,6 +812,7 @@ jobs:
     runs-on: ubuntu-22.04
     if: ${{ needs.config.result == 'success' && (github.event_name != 'push' || contains(github.event.head_commit.message, '[build]')) && github.event.pull_request.draft == false }}
     steps:
+      - uses: actions/checkout@v4
       - name: Clone 上游
         run: git clone --depth 1 --branch '${{ needs.config.outputs.android_ref }}' '${{ needs.config.outputs.android_url }}' sm64coopdx
       - uses: actions/setup-java@v4
@@ -860,16 +841,10 @@ jobs:
             *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.djui_modern_ref }}/install.sh" | bash -s '${{ needs.config.outputs.djui_modern_ref }}' --android ;;
           esac
       - name: 安装 sm64iquedx
-        if: env.USE_SM64IQUEDX == 'true'
-        working-directory: sm64coopdx
-        run: |
-          install_url='${{ needs.config.outputs.sm64iquedx_install_base }}'
-          iq_extra=(--android)
-          [ "$USE_DJUI_MODERN" = 'true' ] && iq_extra+=(--djui_modern)
-          case "$install_url" in
-            *raw.githubusercontent.com/*) curl -LSs "$install_url" | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' "${iq_extra[@]}" ;;
-            *) curl -LSs "$install_url/raw/refs/heads/${{ needs.config.outputs.sm64iquedx_ref }}/install.sh" | bash -s '${{ needs.config.outputs.sm64iquedx_ref }}' "${iq_extra[@]}" ;;
-          esac
+        env:
+          SM64IQUEDX_URL: ${{ needs.config.outputs.sm64iquedx_url }}
+          SM64IQUEDX_REF: ${{ needs.config.outputs.sm64iquedx_ref }}
+        run: bash scripts/install-sm64iquedx.sh sm64coopdx 1
       - name: 编译与签名
         working-directory: sm64coopdx
         run: |
