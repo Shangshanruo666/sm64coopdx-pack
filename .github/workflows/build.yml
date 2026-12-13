@@ -521,7 +521,6 @@ jobs:
           AppVersion=${{ needs.config.outputs.pack_version }}
           AppPublisher=${{ needs.config.outputs.pack_authors }}
           DefaultDirName=${{ needs.config.outputs.win_default_dir_name }}
-          DefaultGroupName=${{ needs.config.outputs.pack_title }}
           DisableProgramGroupPage=yes
           UninstallDisplayName=${{ needs.config.outputs.pack_title }}
           UninstallDisplayIcon={app}\${{ needs.config.outputs.win_main_exe }}
@@ -544,8 +543,7 @@ jobs:
           Source: "${{ needs.config.outputs.output_dir }}/windows/pack\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
           [Icons]
-          Name: "{group}\${{ needs.config.outputs.pack_title }}"; Filename: "{app}\${{ needs.config.outputs.win_main_exe }}"; WorkingDir: "{app}"
-          Name: "{group}\卸载 ${{ needs.config.outputs.pack_title }}"; Filename: "{uninstallexe}"
+          Name: "{autostartmenu}\${{ needs.config.outputs.pack_title }}"; Filename: "{app}\${{ needs.config.outputs.win_main_exe }}"; WorkingDir: "{app}"
           Name: "{autodesktop}\${{ needs.config.outputs.pack_title }}"; Filename: "{app}\${{ needs.config.outputs.win_main_exe }}"; WorkingDir: "{app}"; Tasks: desktopicon
 
           [Tasks]
