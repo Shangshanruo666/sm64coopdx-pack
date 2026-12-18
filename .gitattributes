@@ -1,0 +1,5 @@
+# 跨平台 Shell/Inno 脚本统一用 LF，避免 Windows checkout 把 .sh 换成 CRLF 导致 sh 失败
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary
