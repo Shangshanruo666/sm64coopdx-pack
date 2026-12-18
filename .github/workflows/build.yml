@@ -458,7 +458,7 @@ jobs:
           retention-days: 1
 
   build-windows:
-    name: Windows (MSI)
+    name: Windows
     needs: config
     runs-on: windows-latest
     if: ${{ needs.config.result == 'success' && (github.event_name != 'push' || contains(github.event.head_commit.message, '[build]')) && github.event.pull_request.draft == false }}
