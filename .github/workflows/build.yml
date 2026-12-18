@@ -54,6 +54,10 @@ on:
         description: 'sm64iquedx 分支覆盖（留空用 JSON 默认值）'
         type: string
         required: false
+      use_velopack:
+        description: '使用 Velopack 打包（默认关闭：使用 Toad114514 的打包实现）'
+        type: boolean
+        default: false
       publish:
         description: '打包完成后发布到 GitHub Release（需写权限）'
         type: boolean
@@ -74,6 +78,7 @@ env:
   IS_CHINESE: ${{ github.event.inputs.upstream == '原版' && 'false' || 'true' }}
   USE_DJUI_MODERN: ${{ github.event.inputs.djui_modern == 'false' && 'false' || 'true' }}
   SM64IQUEDX_SOURCE: ${{ github.event.inputs.sm64iquedx_source || '原版' }}
+  USE_VELOPACK: ${{ github.event.inputs.use_velopack == 'true' && 'true' || 'false' }}
 
 jobs:
   config:
@@ -98,11 +103,13 @@ jobs:
       release_notes_file: ${{ steps.cfg.outputs.release_notes_file }}
       release_notes_text: ${{ steps.cfg.outputs.release_notes_text }}
       win_icon: ${{ steps.cfg.outputs.win_icon }}
+      win_runtime: ${{ steps.cfg.outputs.win_runtime }}
+      win_channel: ${{ steps.cfg.outputs.win_channel }}
+      win_msi: ${{ steps.cfg.outputs.win_msi }}
+      win_inst_location: ${{ steps.cfg.outputs.win_inst_location }}
       linux_icon: ${{ steps.cfg.outputs.linux_icon }}
       macos_arm_icon: ${{ steps.cfg.outputs.macos_arm_icon }}
       macos_intel_icon: ${{ steps.cfg.outputs.macos_intel_icon }}
-      win_app_id: ${{ steps.cfg.outputs.win_app_id }}
-      win_default_dir_name: ${{ steps.cfg.outputs.win_default_dir_name }}
       win_main_exe: ${{ steps.cfg.outputs.win_main_exe }}
       win_pack_dir: ${{ steps.cfg.outputs.win_pack_dir }}
       win_include: ${{ steps.cfg.outputs.win_include }}
@@ -197,6 +204,10 @@ jobs:
           emit release_notes_file "$(get velopack.releaseNotesFile)"
           emit release_notes_text "$(get velopack.releaseNotesText)"
           emit win_icon "$(get velopack.windows.icon)"
+          emit win_runtime "$(get velopack.windows.runtime)"
+          emit win_channel "$(get velopack.windows.channel)"
+          emit win_msi "$(get velopack.windows.msi)"
+          emit win_inst_location "$(get velopack.windows.instLocation)"
           emit linux_icon "$(get velopack.linux.icon)"
           emit steamos_icon "$(get velopack.steamos.icon)"
           emit steamos_runtime "$(get velopack.steamos.runtime)"
@@ -205,8 +216,6 @@ jobs:
           emit steamos_pack_dir "$(get velopack.steamos.packDir)"
           emit steamos_include "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"]["steamos"]["include"]))' "$cfg")"
           emit steamos_exclude "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"]["steamos"]["exclude"]))' "$cfg")"
-          emit win_app_id "$(get velopack.windows.appId)"
-          emit win_default_dir_name "$(get velopack.windows.defaultDirName)"
           emit win_main_exe "$(get velopack.windows.mainExe)"
           emit win_pack_dir "$(get velopack.windows.packDir)"
           emit win_include "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"]["windows"]["include"]))' "$cfg")"
@@ -256,7 +265,7 @@ jobs:
       - name: Clone 上游
         run: git clone --depth 1 --branch '${{ needs.config.outputs.desktop_ref }}' '${{ needs.config.outputs.desktop_url }}' sm64coopdx
       - name: 安装依赖
-        run: sudo apt update && sudo apt install -y build-essential git python3 libglew-dev libsdl2-dev libz-dev libcurl4-openssl-dev zip curl patch
+        run: sudo apt update && sudo apt install -y build-essential git python3 libglew-dev libsdl2-dev libz-dev libcurl4-openssl-dev zip curl rpm patch
       - name: 安装 djui_modern
         if: env.USE_DJUI_MODERN == 'true'
         working-directory: sm64coopdx
@@ -283,12 +292,17 @@ jobs:
       - name: 打包 zip
         working-directory: sm64coopdx/build/us_pc
         run: zip -r sm64coopdx_Linux_${{ needs.config.outputs.suffix }}.zip dynos lang mods palettes libdiscord_game_sdk.so sm64coopdx coopdx_updater
+      - name: Toad 打包（默认）
+        if: env.USE_VELOPACK != 'true'
+        run: bash scripts/toad-package.sh linux
       - name: 安装 .NET
+        if: env.USE_VELOPACK == 'true'
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '${{ needs.config.outputs.dotnet_version }}'
 
       - name: 安装 Velopack
+        if: env.USE_VELOPACK == 'true'
         shell: bash
         run: |
           vpk_version='${{ needs.config.outputs.vpk_version }}'
@@ -299,6 +313,7 @@ jobs:
           fi
           echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
       - name: Velopack 打包（Linux AppImage）
+        if: env.USE_VELOPACK == 'true'
         working-directory: sm64coopdx
         run: |
           set -euo pipefail
@@ -325,6 +340,7 @@ jobs:
             -e '${{ needs.config.outputs.linux_main_exe }}' --releaseNotes '${{ needs.config.outputs.release_notes_file }}' \
             "${exargs[@]}"
       - name: 重命名安装包
+        if: env.USE_VELOPACK == 'true'
         working-directory: sm64coopdx
         run: |
           set -euo pipefail
@@ -350,7 +366,7 @@ jobs:
       - name: Clone 上游
         run: git clone --depth 1 --branch '${{ needs.config.outputs.desktop_ref }}' '${{ needs.config.outputs.desktop_url }}' sm64coopdx
       - name: 安装依赖
-        run: sudo apt update && sudo apt install -y build-essential git python3 libglew-dev libsdl2-dev libz-dev libcurl4-openssl-dev zip curl patch
+        run: sudo apt update && sudo apt install -y build-essential git python3 libglew-dev libsdl2-dev libz-dev libcurl4-openssl-dev zip curl rpm patch
       - name: 安装 djui_modern
         if: env.USE_DJUI_MODERN == 'true'
         working-directory: sm64coopdx
@@ -377,12 +393,17 @@ jobs:
       - name: 打包 zip
         working-directory: sm64coopdx/build/us_pc
         run: zip -r sm64coopdx_SteamOS_${{ needs.config.outputs.suffix }}.zip dynos lang mods palettes libdiscord_game_sdk.so sm64coopdx coopdx_updater
+      - name: Toad 打包（默认）
+        if: env.USE_VELOPACK != 'true'
+        run: bash scripts/toad-package.sh steamos
       - name: 安装 .NET
+        if: env.USE_VELOPACK == 'true'
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '${{ needs.config.outputs.dotnet_version }}'
 
       - name: 安装 Velopack
+        if: env.USE_VELOPACK == 'true'
         shell: bash
         run: |
           vpk_version='${{ needs.config.outputs.vpk_version }}'
@@ -393,6 +414,7 @@ jobs:
           fi
           echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
       - name: Velopack 打包（Linux AppImage）
+        if: env.USE_VELOPACK == 'true'
         working-directory: sm64coopdx
         run: |
           set -euo pipefail
@@ -419,6 +441,7 @@ jobs:
             -e '${{ needs.config.outputs.steamos_main_exe }}' --releaseNotes '${{ needs.config.outputs.release_notes_file }}' \
             "${exargs[@]}"
       - name: 重命名安装包
+        if: env.USE_VELOPACK == 'true'
         working-directory: sm64coopdx
         run: |
           set -euo pipefail
@@ -486,14 +509,35 @@ jobs:
         working-directory: sm64coopdx/build/us_pc
         shell: msys2 {0}
         run: zip -r sm64coopdx_Windows_${{ needs.config.outputs.suffix }}.zip dynos lang mods palettes coop.map discord_game_sdk.dll sm64coopdx.exe coopdx_updater.exe
-      - name: 准备 Inno Setup 打包目录
+      - name: Toad 打包（默认）
+        if: env.USE_VELOPACK != 'true'
+        shell: msys2 {0}
+        run: bash scripts/toad-package.sh windows
+      - name: 安装 .NET
+        if: env.USE_VELOPACK == 'true'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '${{ needs.config.outputs.dotnet_version }}'
+      - name: 安装 Velopack
+        if: env.USE_VELOPACK == 'true'
+        shell: bash
+        run: |
+          vpk_version='${{ needs.config.outputs.vpk_version }}'
+          if [ -n "$vpk_version" ] && [ "$vpk_version" != 'latest' ]; then
+            dotnet tool install -g vpk --version "$vpk_version" || dotnet tool update -g vpk --version "$vpk_version"
+          else
+            dotnet tool install -g vpk || dotnet tool update -g vpk
+          fi
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+      - name: Velopack 打包（Setup.exe + MSI）
+        if: env.USE_VELOPACK == 'true'
         working-directory: sm64coopdx
         shell: msys2 {0}
         run: |
           set -euo pipefail
-          packdir='${{ needs.config.outputs.output_dir }}/windows/pack'
-          rm -rf "$packdir"
-          mkdir -p "$packdir"
+          export PATH="/c/Users/runneradmin/.dotnet/tools:$HOME/.dotnet/tools:$PATH"
+          printf '%s\n' '${{ needs.config.outputs.release_notes_text }}' > '${{ needs.config.outputs.release_notes_file }}'
+          packdir=$(mktemp -d)
           python3 - "$packdir" '${{ needs.config.outputs.win_include }}' <<'PY'
           import json, os, shutil, sys
           dst, include = sys.argv[1], json.loads(sys.argv[2])
@@ -503,73 +547,29 @@ jobs:
               elif os.path.isfile(src): shutil.copy2(src, os.path.join(dst, name))
               else: print('::warning::缺少打包内容: ' + src)
           PY
-      - name: 生成 Inno Setup 脚本
-        working-directory: sm64coopdx
-        shell: msys2 {0}
-        run: |
-          set -euo pipefail
-          cat > installer.iss <<'EOF'
-          [Setup]
-          AppId=${{ needs.config.outputs.win_app_id }}
-          AppName=${{ needs.config.outputs.pack_title }}
-          AppVersion=${{ needs.config.outputs.pack_version }}
-          AppPublisher=${{ needs.config.outputs.pack_authors }}
-          DefaultDirName=${{ needs.config.outputs.win_default_dir_name }}
-          DisableProgramGroupPage=yes
-          UninstallDisplayName=${{ needs.config.outputs.pack_title }}
-          UninstallDisplayIcon={app}\${{ needs.config.outputs.win_main_exe }}
-          SetupIconFile=${{ needs.config.outputs.win_icon }}
-          OutputDir=${{ needs.config.outputs.output_dir }}/windows
-          OutputBaseFilename=${{ needs.config.outputs.pack_id }}-${{ needs.config.outputs.pack_version }}-setup
-          Compression=lzma2/max
-          SolidCompression=yes
-          ArchitecturesAllowed=x64compatible
-          ArchitecturesInstallIn64BitMode=x64compatible
-          WizardStyle=modern
-          PrivilegesRequiredOverridesAllowed=dialog commandline
-          SetupLogging=yes
-          RestartIfNeededByRun=no
-
-          [Languages]
-          Name: "chinesesimplified"; MessagesFile: "ChineseSimplified.isl"
-
-          [Files]
-          Source: "${{ needs.config.outputs.output_dir }}/windows/pack\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
-
-          [Icons]
-          Name: "{autostartmenu}\${{ needs.config.outputs.pack_title }}"; Filename: "{app}\${{ needs.config.outputs.win_main_exe }}"; WorkingDir: "{app}"
-          Name: "{autodesktop}\${{ needs.config.outputs.pack_title }}"; Filename: "{app}\${{ needs.config.outputs.win_main_exe }}"; WorkingDir: "{app}"; Tasks: desktopicon
-
-          [Tasks]
-          Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加任务："
-
-          [Run]
-          Filename: "{app}\${{ needs.config.outputs.win_main_exe }}"; WorkingDir: "{app}"; Description: "运行 ${{ needs.config.outputs.pack_title }}"; Flags: nowait postinstall skipifsilent
-
-          [UninstallDelete]
-          Type: filesandordirs; Name: "{app}\dynos"
-          Type: filesandordirs; Name: "{app}\mods"
-          EOF
-          # GitHub Actions 的 heredoc 缩进会被保留，去掉行首空格保证 iss 语法干净
-          sed -i 's/^          //' installer.iss
-          cat installer.iss
-      - name: 下载简体中文安装界面语言包
-        working-directory: sm64coopdx
-        shell: msys2 {0}
-        run: |
-          # Inno Setup 6 官方不含简体中文（Unofficial 目录无 Chinese），从社区翻译仓库下载
-          curl -LSs -o ChineseSimplified.isl "https://raw.githubusercontent.com/kira-96/Inno-Setup-Chinese-Simplified-Translation/main/ChineseSimplified.isl"
-      - name: Inno Setup 编译
-        shell: cmd
-        run: '"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" sm64coopdx\installer.iss'
+          exclude='${{ needs.config.outputs.win_exclude }}'
+          exargs=()
+          while IFS= read -r pat; do [ -n "$pat" ] && exargs+=(--exclude "$pat"); done < <(python3 -c 'import json,sys; print("\n".join(json.loads(sys.argv[1])))' "$exclude")
+          msiflags=()
+          [ '${{ needs.config.outputs.win_msi }}' = 'true' ] && msiflags+=(--msi) || true
+          vpk pack -u '${{ needs.config.outputs.pack_id }}' -v '${{ needs.config.outputs.pack_version }}' \
+            -p "$packdir" -o '${{ needs.config.outputs.output_dir }}/windows' \
+            --packTitle '${{ needs.config.outputs.pack_title }}' --packAuthors '${{ needs.config.outputs.pack_authors }}' \
+            -r '${{ needs.config.outputs.win_runtime }}' -c '${{ needs.config.outputs.win_channel }}' \
+            -e '${{ needs.config.outputs.win_main_exe }}' --releaseNotes '${{ needs.config.outputs.release_notes_file }}' \
+            --icon '${{ needs.config.outputs.win_icon }}' \
+            --instLocation '${{ needs.config.outputs.win_inst_location }}' \
+            --skipVeloAppCheck \
+            "${msiflags[@]}" "${exargs[@]}"
       - name: 重命名安装包
+        if: env.USE_VELOPACK == 'true'
         working-directory: sm64coopdx
         shell: bash
         run: |
           set -euo pipefail
           dest='${{ needs.config.outputs.output_dir }}/bundle'
           mkdir -p "$dest"
-          cp '${{ needs.config.outputs.output_dir }}/windows/'*-setup.exe "$dest/${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.exe"
+          cp '${{ needs.config.outputs.output_dir }}/windows/'*.msi "$dest/${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.msi"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-${{ needs.config.outputs.suffix }}
@@ -637,12 +637,17 @@ jobs:
       - name: 打包 zip
         working-directory: sm64coopdx/build/us_pc
         run: zip -r sm64coopdx_macOS_ARM_${{ needs.config.outputs.suffix }}.zip sm64coopdx.app
+      - name: Toad 打包（默认）
+        if: env.USE_VELOPACK != 'true'
+        run: bash scripts/toad-package.sh macos-arm
       - name: 安装 .NET
+        if: env.USE_VELOPACK == 'true'
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '${{ needs.config.outputs.dotnet_version }}'
 
       - name: 安装 Velopack
+        if: env.USE_VELOPACK == 'true'
         shell: bash
         run: |
           vpk_version='${{ needs.config.outputs.vpk_version }}'
@@ -653,6 +658,7 @@ jobs:
           fi
           echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
       - name: Velopack 打包（macOS pkg）
+        if: env.USE_VELOPACK == 'true'
         working-directory: sm64coopdx
         run: |
           set -euo pipefail
@@ -680,6 +686,7 @@ jobs:
             --bundleId '${{ needs.config.outputs.osx_arm_bundle_id }}' \
             "${exargs[@]}"
       - name: 重命名安装包
+        if: env.USE_VELOPACK == 'true'
         working-directory: sm64coopdx
         run: |
           set -euo pipefail
@@ -754,12 +761,17 @@ jobs:
       - name: 打包 zip
         working-directory: sm64coopdx/build/us_pc
         run: zip -r sm64coopdx_macOS_Intel_${{ needs.config.outputs.suffix }}.zip sm64coopdx.app
+      - name: Toad 打包（默认）
+        if: env.USE_VELOPACK != 'true'
+        run: bash scripts/toad-package.sh macos-intel
       - name: 安装 .NET
+        if: env.USE_VELOPACK == 'true'
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '${{ needs.config.outputs.dotnet_version }}'
 
       - name: 安装 Velopack
+        if: env.USE_VELOPACK == 'true'
         shell: bash
         run: |
           vpk_version='${{ needs.config.outputs.vpk_version }}'
@@ -770,6 +782,7 @@ jobs:
           fi
           echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
       - name: Velopack 打包（macOS pkg）
+        if: env.USE_VELOPACK == 'true'
         working-directory: sm64coopdx
         run: |
           set -euo pipefail
@@ -797,6 +810,7 @@ jobs:
             --bundleId '${{ needs.config.outputs.osx_intel_bundle_id }}' \
             "${exargs[@]}"
       - name: 重命名安装包
+        if: env.USE_VELOPACK == 'true'
         working-directory: sm64coopdx
         run: |
           set -euo pipefail
@@ -859,7 +873,7 @@ jobs:
           chmod +x ./platform/gradlew
           ./platform/gradlew assembleRelease
           apksigner sign --key platform/android/key.pk8 --cert platform/android/certificate.pem platform/app/build/outputs/apk/release/app-release-unsigned.apk
-          mv platform/app/build/outputs/apk/release/app-release-unsigned.apk build/us_pc/sm64coopdx.apk
+          cp platform/app/build/outputs/apk/release/app-release-unsigned.apk build/us_pc/sm64coopdx.apk
       - name: 二进制哈希
         working-directory: sm64coopdx
         run: |
@@ -870,18 +884,15 @@ jobs:
       - name: 打包 zip
         working-directory: sm64coopdx/build/us_pc
         run: zip sm64coopdx_Android_${{ needs.config.outputs.suffix }}.zip sm64coopdx.apk
-      - name: 重命名安装包
-        working-directory: sm64coopdx/build/us_pc
-        run: |
-          set -euo pipefail
-          cp sm64coopdx.apk '${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.apk'
+      - name: Toad 打包（收集 apk）
+        run: bash scripts/toad-package.sh android
       - uses: actions/upload-artifact@v4
         with:
           name: android-${{ needs.config.outputs.suffix }}
           path: |
             sm64coopdx/build/us_pc/*.zip
             sm64coopdx/build/us_pc/sm64coopdx.apk
-            sm64coopdx/build/us_pc/${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.apk
+            sm64coopdx/${{ needs.config.outputs.output_dir }}/bundle/*
           retention-days: 1
 
   collect-bundle:
@@ -914,9 +925,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p bundle
-          # 收集各构建 job 上传的命名安装文件（各平台 bundle 目录）
-          find artifacts -path '*/bundle/*' \( -name '*.exe' -o -name '*.AppImage' -o -name '*.pkg' \) -exec cp -f {} bundle/ \;
-          find artifacts -name '*.apk' ! -name 'sm64coopdx.apk' -exec cp -f {} bundle/ \;
+          # 收集各构建 job 上传的命名安装文件（各平台 bundle 目录，Toad/Velopack 模式均已放这里）
+          find artifacts -path '*/bundle/*' -type f -exec cp -f {} bundle/ \;
           if ! ls bundle/* >/dev/null 2>&1; then echo '::error::没有收集到任何命名安装文件'; exit 1; fi
           ls -lh bundle
           zip -j '${{ needs.config.outputs.pack_id }} ${{ needs.config.outputs.pack_version }}.zip' bundle/*
@@ -964,10 +974,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release
-          find artifacts -type f \( -name '*-setup.exe' -o -name '*.AppImage' -o -name '*.pkg' -o -name '*.tar.gz' \) \
-            -exec cp -f {} release/ \;
-          # apk 只取命名版（排除 sm64coopdx.apk 与平台 zip 内文件）
-          find artifacts -name '*.apk' ! -name 'sm64coopdx.apk' -exec cp -f {} release/ \;
+          # 各平台命名产物都放在 */bundle/ 目录（Toad/Velopack 两种模式一致）
+          find artifacts -path '*/bundle/*' -type f -exec cp -f {} release/ \;
+          if ! ls release/* >/dev/null 2>&1; then echo '::error::没有收集到任何命名安装产物'; exit 1; fi
           ls -lh release
           # 收集 collect-bundle 已打好的汇总压缩包
           mkdir -p bundle
@@ -980,9 +989,9 @@ jobs:
           TAG: ${{ needs.config.outputs.release_tag_prefix }}${{ needs.config.outputs.pack_version }}
         run: |
           set -euo pipefail
-          gh release create "$TAG" release/*-setup.exe release/*.AppImage release/*.pkg release/*.apk bundle/* \
+          gh release create "$TAG" release/* bundle/* \
             --title "$TAG" \
             --notes '${{ needs.config.outputs.release_notes_text }}' \
             --draft='${{ needs.config.outputs.release_draft }}' \
             --prerelease='${{ needs.config.outputs.release_prerelease }}' || \
-          gh release upload "$TAG" release/*-setup.exe release/*.AppImage release/*.pkg release/*.apk bundle/* --clobber
+          gh release upload "$TAG" release/* bundle/* --clobber

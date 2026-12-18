@@ -1,6 +1,26 @@
 {
   "schemaVersion": 1,
-  "comment": "本文件只保存 Velopack 打包参数。上游仓库、模块仓库与分支写在 workflow 中，可通过 workflow_dispatch 覆盖。",
+  "comment": "本文件保存打包参数：toad 段是默认打包方式（Toad114514/sm64iquedx 的 platform 实现），velopack 段供 workflow 勾选 use_velopack 时使用。上游仓库、模块仓库与分支写在 workflow 中，可通过 workflow_dispatch 覆盖。",
+  "toad": {
+    "comment": "默认打包方式：调用 Toad114514/sm64iquedx 的 tools/package.sh 与 platform/* 脚本。格式 all 表示本机能打几种打几种（缺工具只警告）。",
+    "formats": {
+      "linux": "all",
+      "steamos": "all",
+      "windows": "all",
+      "macos": "all",
+      "comment": "可用值：all / auto / deb / rpm / arch / mac / setup / zip / no（macOS 另外总会尝试 pkg）"
+    },
+    "branding": {
+      "comment": "替换 Toad 打包脚本中的名称：appName=应用显示名，shortName=简称（.app 名取其去空格版），alias=别名（包名、/opt 目录、desktop/icon 文件名），publisher=发布者，bundleId=macOS Bundle ID，innoAppId=Inno AppId(GUID，发布后不要改)，defaultDirName=Windows 默认安装目录。",
+      "appName": "超级马力欧64 CoopDX",
+      "shortName": "SM64CoopDX-Chinese",
+      "alias": "sm64coopdx-chinese",
+      "publisher": "Shangshanruo666",
+      "bundleId": "com.shangshanruo666.sm64coopdx-chinese",
+      "innoAppId": "8F1C0A32-6B7D-4E22-9C55-3A64C2D1B9F0",
+      "defaultDirName": "{autopf}\\SM64CoopDX-Chinese"
+    }
+  },
   "velopack": {
     "dotnetVersion": "10.0.x",
     "vpkVersion": "1.2.161",
@@ -14,14 +34,10 @@
     "releaseNotesText": "Built from GitHub Actions",
     "windows": {
       "enabled": true,
-      "installer": "inno",
-      "comment_installer": "Windows 用 Inno Setup 打包（自带路径选择界面），其余平台用 Velopack。",
-      "innoSetupPath": "C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe",
-      "comment_innoSetupPath": "GitHub Actions windows-latest 预装 Inno Setup 6 的 ISCC.exe 路径。",
-      "appId": "{{8F1C0A32-6B7D-4E22-9C55-3A64C2D1B9F0}}",
-      "comment_appId": "Inno Setup AppId（GUID），一旦正式发布不可更改，否则卸载/升级识别不到旧版本。",
-      "defaultDirName": "{autopf}\\SM64CoopDX-Chinese",
-      "comment_defaultDirName": "默认安装目录，安装时可由用户修改（Inno Setup 自带路径选择界面）。",
+      "runtime": "win-x64",
+      "channel": "win",
+      "msi": true,
+      "instLocation": "Either",
       "mainExe": "sm64coopdx.exe",
       "packDir": "build/us_pc",
       "include": [
