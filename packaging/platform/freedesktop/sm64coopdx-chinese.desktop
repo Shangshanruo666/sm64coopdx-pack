@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=超级马力欧64CoopDX
+Name[zh_CN]=超级马力欧64CoopDX
+GenericName=Platform Game
+GenericName[zh_CN]=3D 平台跳跃游戏
+Comment=超级马力欧64CoopDX
+Comment[zh_CN]=超级马力欧64CoopDX
+Exec=/opt/sm64coopdx-chinese/sm64coopdx
+Icon=sm64coopdx-chinese
+Terminal=false
+Categories=Game;ActionGame;
+Keywords=mario;sm64;n64;platform;coop;ique;chinese;
+Keywords[zh_CN]=马力欧;马里奥;神游;汉化;联机;

@@ -1,37 +1,27 @@
 {
   "schemaVersion": 1,
-  "comment": "本文件保存打包参数：toad 段是默认打包方式（Toad114514/sm64iquedx 的 platform 实现），velopack 段供 workflow 勾选 use_velopack 时使用。上游仓库、模块仓库与分支写在 workflow 中，可通过 workflow_dispatch 覆盖。",
-  "toad": {
-    "comment": "默认打包方式：调用 Toad114514/sm64iquedx 的 tools/package.sh 与 platform/* 脚本。格式 all 表示本机能打几种打几种（缺工具只警告）。",
+  "comment": "本文件保存打包参数。默认打包实现已集成在本仓库 packaging/ 目录（来自 Toad114514/sm64iquedx 的 tools/package.sh 与 platform/*）；Velopack 已被弃用，仅 workflow_dispatch 的 use_velopack 复选框仍可启用。上游仓库、模块仓库与分支写在 workflow 中，可通过 workflow_dispatch 覆盖。",
+  "packaging": {
+    "packId": "SM64CoopDX-Chinese",
+    "packTitle": "超级马力欧64CoopDX",
+    "packAuthors": "Shangshanruo666",
+    "packVersion": "1.5.1-cn.1.1.0",
+    "outputDir": "Packages",
+    "releaseNotesFile": "RELEASE_NOTES.md",
+    "releaseNotesText": "Built from GitHub Actions",
     "formats": {
+      "comment": "默认打包（packaging/package.sh）各平台 -f 格式：all / auto / deb / rpm / arch / mac / setup / zip / no（macOS 另外总会尝试 pkg）。",
       "linux": "all",
       "steamos": "all",
       "windows": "all",
-      "macos": "all",
-      "comment": "可用值：all / auto / deb / rpm / arch / mac / setup / zip / no（macOS 另外总会尝试 pkg）"
+      "macos": "all"
     },
-    "branding": {
-      "comment": "替换 Toad 打包脚本中的名称：appName=应用显示名，shortName=简称（.app 名取其去空格版），alias=别名（包名、/opt 目录、desktop/icon 文件名），publisher=发布者，bundleId=macOS Bundle ID，innoAppId=Inno AppId(GUID，发布后不要改)，defaultDirName=Windows 默认安装目录。",
-      "appName": "超级马力欧64 CoopDX",
-      "shortName": "SM64CoopDX-Chinese",
-      "alias": "sm64coopdx-chinese",
-      "publisher": "Shangshanruo666",
-      "bundleId": "com.shangshanruo666.sm64coopdx-chinese",
-      "innoAppId": "8F1C0A32-6B7D-4E22-9C55-3A64C2D1B9F0",
-      "defaultDirName": "{autopf}\\SM64CoopDX-Chinese"
-    }
-  },
-  "velopack": {
-    "dotnetVersion": "10.0.x",
-    "vpkVersion": "1.2.161",
-    "comment_vpkVersion": "要更新到新版，改这里即可；留空表示安装最新版。",
-    "packId": "SM64CoopDX-Chinese",
-    "packTitle": "超级马力欧64 CoopDX",
-    "packAuthors": "Shangshanruo666",
-    "packVersion": "1.5.1-cn.1.1.0",
-    "outputDir": "VelopackReleases",
-    "releaseNotesFile": "RELEASE_NOTES.md",
-    "releaseNotesText": "Built from GitHub Actions",
+    "vpk": {
+      "comment": "仅 workflow_dispatch 勾选 use_velopack 时使用（Velopack 已弃用，保留该选项）。",
+      "dotnetVersion": "10.0.x",
+      "vpkVersion": "1.2.161",
+      "comment_vpkVersion": "要更新到新版，改这里即可；留空表示安装最新版。"
+    },
     "windows": {
       "enabled": true,
       "runtime": "win-x64",
@@ -97,7 +87,7 @@
     },
     "android": {
       "enabled": false,
-      "comment": "Android 只出 apk，不用 Velopack。"
+      "comment": "Android 只出 apk，不使用 Velopack 选项。"
     },
     "macos-arm": {
       "enabled": true,

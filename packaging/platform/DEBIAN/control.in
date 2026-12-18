@@ -1,0 +1,11 @@
+Package: sm64coopdx-chinese
+Version: @VERSION@
+Section: games
+Priority: optional
+Architecture: @ARCH@
+Maintainer: Toad114514 <xiaolan2332021@163.com>
+Depends: libsdl2-2.0-0, libgl1, zlib1g, libcurl4, libstdc++6
+Description: 超级马力欧64CoopDX
+ 超级马力欧64CoopDX。
+ .
+ 游戏本体安装在 /opt/sm64coopdx-chinese，并附带 freedesktop 启动器与图标。

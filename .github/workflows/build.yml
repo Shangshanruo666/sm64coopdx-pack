@@ -55,7 +55,7 @@ on:
         type: string
         required: false
       use_velopack:
-        description: '使用 Velopack 打包（默认关闭：使用 Toad114514 的打包实现）'
+        description: '使用 Velopack 打包（已弃用，默认关闭；使用仓库内 packaging/ 的集成打包实现）'
         type: boolean
         default: false
       publish:
@@ -148,7 +148,7 @@ jobs:
       suffix: ${{ steps.cfg.outputs.suffix }}
     steps:
       - uses: actions/checkout@v4
-      - name: 读取 Velopack 参数，并应用 workflow_dispatch 覆盖
+      - name: 读取打包参数，并应用 workflow_dispatch 覆盖
         id: cfg
         shell: bash
         run: |
@@ -196,55 +196,55 @@ jobs:
           emit djui_modern_url "$dm_url"; emit djui_modern_ref "$dm_ref"
           emit sm64iquedx_url "$iq_url"; emit sm64iquedx_ref "$iq_ref"
           emit djui_modern_install_base "$dm_install_base"
-          emit pack_id "$(get velopack.packId)"
-          emit pack_title "$(get velopack.packTitle)"
-          emit pack_authors "$(get velopack.packAuthors)"
-          emit pack_version "$(get velopack.packVersion)"
-          emit output_dir "$(get velopack.outputDir)"
-          emit release_notes_file "$(get velopack.releaseNotesFile)"
-          emit release_notes_text "$(get velopack.releaseNotesText)"
-          emit win_icon "$(get velopack.windows.icon)"
-          emit win_runtime "$(get velopack.windows.runtime)"
-          emit win_channel "$(get velopack.windows.channel)"
-          emit win_msi "$(get velopack.windows.msi)"
-          emit win_inst_location "$(get velopack.windows.instLocation)"
-          emit linux_icon "$(get velopack.linux.icon)"
-          emit steamos_icon "$(get velopack.steamos.icon)"
-          emit steamos_runtime "$(get velopack.steamos.runtime)"
-          emit steamos_channel "$(get velopack.steamos.channel)"
-          emit steamos_main_exe "$(get velopack.steamos.mainExe)"
-          emit steamos_pack_dir "$(get velopack.steamos.packDir)"
-          emit steamos_include "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"]["steamos"]["include"]))' "$cfg")"
-          emit steamos_exclude "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"]["steamos"]["exclude"]))' "$cfg")"
-          emit win_main_exe "$(get velopack.windows.mainExe)"
-          emit win_pack_dir "$(get velopack.windows.packDir)"
-          emit win_include "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"]["windows"]["include"]))' "$cfg")"
-          emit win_exclude "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"]["windows"]["exclude"]))' "$cfg")"
-          emit linux_runtime "$(get velopack.linux.runtime)"
-          emit linux_channel "$(get velopack.linux.channel)"
-          emit linux_main_exe "$(get velopack.linux.mainExe)"
-          emit linux_pack_dir "$(get velopack.linux.packDir)"
-          emit linux_include "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"]["linux"]["include"]))' "$cfg")"
-          emit linux_exclude "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"]["linux"]["exclude"]))' "$cfg")"
-          emit macos_arm_icon "$(get velopack.macos-arm.icon)"
-          emit macos_intel_icon "$(get velopack.macos-intel.icon)"
+          emit pack_id "$(get packaging.packId)"
+          emit pack_title "$(get packaging.packTitle)"
+          emit pack_authors "$(get packaging.packAuthors)"
+          emit pack_version "$(get packaging.packVersion)"
+          emit output_dir "$(get packaging.outputDir)"
+          emit release_notes_file "$(get packaging.releaseNotesFile)"
+          emit release_notes_text "$(get packaging.releaseNotesText)"
+          emit win_icon "$(get packaging.windows.icon)"
+          emit win_runtime "$(get packaging.windows.runtime)"
+          emit win_channel "$(get packaging.windows.channel)"
+          emit win_msi "$(get packaging.windows.msi)"
+          emit win_inst_location "$(get packaging.windows.instLocation)"
+          emit linux_icon "$(get packaging.linux.icon)"
+          emit steamos_icon "$(get packaging.steamos.icon)"
+          emit steamos_runtime "$(get packaging.steamos.runtime)"
+          emit steamos_channel "$(get packaging.steamos.channel)"
+          emit steamos_main_exe "$(get packaging.steamos.mainExe)"
+          emit steamos_pack_dir "$(get packaging.steamos.packDir)"
+          emit steamos_include "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["packaging"]["steamos"]["include"]))' "$cfg")"
+          emit steamos_exclude "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["packaging"]["steamos"]["exclude"]))' "$cfg")"
+          emit win_main_exe "$(get packaging.windows.mainExe)"
+          emit win_pack_dir "$(get packaging.windows.packDir)"
+          emit win_include "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["packaging"]["windows"]["include"]))' "$cfg")"
+          emit win_exclude "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["packaging"]["windows"]["exclude"]))' "$cfg")"
+          emit linux_runtime "$(get packaging.linux.runtime)"
+          emit linux_channel "$(get packaging.linux.channel)"
+          emit linux_main_exe "$(get packaging.linux.mainExe)"
+          emit linux_pack_dir "$(get packaging.linux.packDir)"
+          emit linux_include "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["packaging"]["linux"]["include"]))' "$cfg")"
+          emit linux_exclude "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["packaging"]["linux"]["exclude"]))' "$cfg")"
+          emit macos_arm_icon "$(get packaging.macos-arm.icon)"
+          emit macos_intel_icon "$(get packaging.macos-intel.icon)"
           for arch in arm intel; do
             key="macos-$arch"
-            emit "osx_${arch}_runtime" "$(get "velopack.$key.runtime")"
-            emit "osx_${arch}_channel" "$(get "velopack.$key.channel")"
-            emit "osx_${arch}_main_exe" "$(get "velopack.$key.mainExe")"
-            emit "osx_${arch}_bundle_id" "$(get "velopack.$key.bundleId")"
-            emit "osx_${arch}_pack_dir" "$(get "velopack.$key.packDir")"
-            emit "osx_${arch}_include" "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"][sys.argv[2]]["include"]))' "$cfg" "$key")"
-            emit "osx_${arch}_exclude" "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["velopack"][sys.argv[2]]["exclude"]))' "$cfg" "$key")"
+            emit "osx_${arch}_runtime" "$(get "packaging.$key.runtime")"
+            emit "osx_${arch}_channel" "$(get "packaging.$key.channel")"
+            emit "osx_${arch}_main_exe" "$(get "packaging.$key.mainExe")"
+            emit "osx_${arch}_bundle_id" "$(get "packaging.$key.bundleId")"
+            emit "osx_${arch}_pack_dir" "$(get "packaging.$key.packDir")"
+            emit "osx_${arch}_include" "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["packaging"][sys.argv[2]]["include"]))' "$cfg" "$key")"
+            emit "osx_${arch}_exclude" "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1],encoding="utf-8"))["packaging"][sys.argv[2]]["exclude"]))' "$cfg" "$key")"
           done
-          emit macos_arm_channel "$(get velopack.macos-arm.channel)"
-          emit macos_intel_channel "$(get velopack.macos-intel.channel)"
+          emit macos_arm_channel "$(get packaging.macos-arm.channel)"
+          emit macos_intel_channel "$(get packaging.macos-intel.channel)"
           emit release_tag_prefix "$(get release.tagPrefix)"
           emit release_draft "$(get release.draft)"
           emit release_prerelease "$(get release.prerelease)"
-          emit vpk_version "$(get velopack.vpkVersion)"
-          emit dotnet_version "$(get velopack.dotnetVersion)"
+          emit vpk_version "$(get packaging.vpk.vpkVersion)"
+          emit dotnet_version "$(get packaging.vpk.dotnetVersion)"
           sfx=vanilla; [ "${IS_CHINESE}" = 'true' ] && sfx=chinese
           dm=off; [ "${USE_DJUI_MODERN}" = 'true' ] && dm=on
           iq=on; [ "${SM64IQUEDX_SOURCE}" = '不安装' ] && iq=off
@@ -292,9 +292,9 @@ jobs:
       - name: 打包 zip
         working-directory: sm64coopdx/build/us_pc
         run: zip -r sm64coopdx_Linux_${{ needs.config.outputs.suffix }}.zip dynos lang mods palettes libdiscord_game_sdk.so sm64coopdx coopdx_updater
-      - name: Toad 打包（默认）
+      - name: 打包
         if: env.USE_VELOPACK != 'true'
-        run: bash scripts/toad-package.sh linux
+        run: bash scripts/package.sh linux
       - name: 安装 .NET
         if: env.USE_VELOPACK == 'true'
         uses: actions/setup-dotnet@v4
@@ -393,9 +393,9 @@ jobs:
       - name: 打包 zip
         working-directory: sm64coopdx/build/us_pc
         run: zip -r sm64coopdx_SteamOS_${{ needs.config.outputs.suffix }}.zip dynos lang mods palettes libdiscord_game_sdk.so sm64coopdx coopdx_updater
-      - name: Toad 打包（默认）
+      - name: 打包
         if: env.USE_VELOPACK != 'true'
-        run: bash scripts/toad-package.sh steamos
+        run: bash scripts/package.sh steamos
       - name: 安装 .NET
         if: env.USE_VELOPACK == 'true'
         uses: actions/setup-dotnet@v4
@@ -509,10 +509,10 @@ jobs:
         working-directory: sm64coopdx/build/us_pc
         shell: msys2 {0}
         run: zip -r sm64coopdx_Windows_${{ needs.config.outputs.suffix }}.zip dynos lang mods palettes coop.map discord_game_sdk.dll sm64coopdx.exe coopdx_updater.exe
-      - name: Toad 打包（默认）
+      - name: 打包
         if: env.USE_VELOPACK != 'true'
         shell: msys2 {0}
-        run: bash scripts/toad-package.sh windows
+        run: bash scripts/package.sh windows
       - name: 安装 .NET
         if: env.USE_VELOPACK == 'true'
         uses: actions/setup-dotnet@v4
@@ -637,9 +637,9 @@ jobs:
       - name: 打包 zip
         working-directory: sm64coopdx/build/us_pc
         run: zip -r sm64coopdx_macOS_ARM_${{ needs.config.outputs.suffix }}.zip sm64coopdx.app
-      - name: Toad 打包（默认）
+      - name: 打包
         if: env.USE_VELOPACK != 'true'
-        run: bash scripts/toad-package.sh macos-arm
+        run: bash scripts/package.sh macos-arm
       - name: 安装 .NET
         if: env.USE_VELOPACK == 'true'
         uses: actions/setup-dotnet@v4
@@ -761,9 +761,9 @@ jobs:
       - name: 打包 zip
         working-directory: sm64coopdx/build/us_pc
         run: zip -r sm64coopdx_macOS_Intel_${{ needs.config.outputs.suffix }}.zip sm64coopdx.app
-      - name: Toad 打包（默认）
+      - name: 打包
         if: env.USE_VELOPACK != 'true'
-        run: bash scripts/toad-package.sh macos-intel
+        run: bash scripts/package.sh macos-intel
       - name: 安装 .NET
         if: env.USE_VELOPACK == 'true'
         uses: actions/setup-dotnet@v4
@@ -884,8 +884,8 @@ jobs:
       - name: 打包 zip
         working-directory: sm64coopdx/build/us_pc
         run: zip sm64coopdx_Android_${{ needs.config.outputs.suffix }}.zip sm64coopdx.apk
-      - name: Toad 打包（收集 apk）
-        run: bash scripts/toad-package.sh android
+      - name: 打包（收集 apk）
+        run: bash scripts/package.sh android
       - uses: actions/upload-artifact@v4
         with:
           name: android-${{ needs.config.outputs.suffix }}
@@ -925,7 +925,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p bundle
-          # 收集各构建 job 上传的命名安装文件（各平台 bundle 目录，Toad/Velopack 模式均已放这里）
+          # 收集各构建 job 上传的命名安装文件（各平台 bundle 目录，默认打包与 Velopack 模式均已放这里）
           find artifacts -path '*/bundle/*' -type f -exec cp -f {} bundle/ \;
           if ! ls bundle/* >/dev/null 2>&1; then echo '::error::没有收集到任何命名安装文件'; exit 1; fi
           ls -lh bundle
@@ -974,7 +974,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release
-          # 各平台命名产物都放在 */bundle/ 目录（Toad/Velopack 两种模式一致）
+          # 各平台命名产物都放在 */bundle/ 目录（默认打包与 Velopack 两种模式一致）
           find artifacts -path '*/bundle/*' -type f -exec cp -f {} release/ \;
           if ! ls release/* >/dev/null 2>&1; then echo '::error::没有收集到任何命名安装产物'; exit 1; fi
           ls -lh release

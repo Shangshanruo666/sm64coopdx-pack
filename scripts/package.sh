@@ -1,20 +1,22 @@
 #!/usr/bin/env bash
-# 默认打包方式：调用 Toad114514/sm64iquedx 的 tools/package.sh 与 platform/* 实现。
+# 打包驱动：调用本仓库 packaging/ 下集成的打包实现（来自 Toad114514/sm64iquedx 的
+# tools/package.sh 与 platform/*，已按本仓库命名习惯调整并提交在仓库内）。
 #
-# 用法: bash scripts/toad-package.sh <linux|steamos|windows|macos-arm|macos-intel|android>
+# 用法: bash scripts/package.sh <linux|steamos|windows|macos-arm|macos-intel|android>
 #
 # 产物会被复制到 sm64coopdx/<outputDir>/bundle/，并统一改成
 #   "<packId> <packVersion>[ 平台标签].<后缀>"
 # 命名；collect-bundle / publish-release 直接收集该目录。
 #
-# 打包脚本每次从 Toad 模块仓库浅克隆（版本/地址可用 TOAD_PACKAGING_URL、
-# TOAD_PACKAGING_REF 覆盖），再用 scripts/brand-toad.py 套用 config/build-config.json
-# 的 toad.branding 名称。
+# 所有打包参数读取 config/build-config.json 的 packaging 段。
 set -euo pipefail
 
-PLATFORM="${1:?用法: toad-package.sh <linux|steamos|windows|macos-arm|macos-intel|android>}"
+PLATFORM="${1:?用法: package.sh <linux|steamos|windows|macos-arm|macos-intel|android>}"
 CFG=config/build-config.json
+REPO_ROOT="$(pwd)"
+PACKAGING_DIR="$REPO_ROOT/packaging"
 [ -f "$CFG" ] || { echo "::error::缺少 $CFG"; exit 1; }
+[ -f "$PACKAGING_DIR/package.sh" ] || { echo "::error::缺少 packaging/package.sh"; exit 1; }
 [ -d sm64coopdx ] || { echo "::error::缺少 sm64coopdx 源码树（先 Clone 上游）"; exit 1; }
 
 cfg_get() {
@@ -36,11 +38,11 @@ else:
 PY
 }
 
-PACK_ID="$(cfg_get velopack.packId)"
-PACK_VERSION="$(cfg_get velopack.packVersion)"
-OUTPUT_REL="$(cfg_get velopack.outputDir)"
+PACK_ID="$(cfg_get packaging.packId)"
+PACK_VERSION="$(cfg_get packaging.packVersion)"
+OUTPUT_REL="$(cfg_get packaging.outputDir)"
 [ -n "$PACK_ID" ] && [ -n "$PACK_VERSION" ] && [ -n "$OUTPUT_REL" ] || {
-  echo "::error::build-config.json 缺少 packId/packVersion/outputDir"
+  echo "::error::build-config.json 缺少 packaging.packId/packVersion/outputDir"
   exit 1
 }
 
@@ -56,12 +58,12 @@ case "$PLATFORM" in
   *) echo "::error::未知平台: $PLATFORM"; exit 1 ;;
 esac
 FORMAT=all
-[ -n "$FORMAT_KEY" ] && FORMAT="$(cfg_get "toad.formats.$FORMAT_KEY")"
+[ -n "$FORMAT_KEY" ] && FORMAT="$(cfg_get "packaging.formats.$FORMAT_KEY")"
 [ -n "$FORMAT" ] || FORMAT=all
 if [ "$PLATFORM" != android ]; then
   case "$FORMAT" in
     all|auto|deb|rpm|arch|mac|setup|zip|no) ;;
-    *) echo "::error::toad.formats 值无效: $FORMAT"; exit 1 ;;
+    *) echo "::error::packaging.formats 值无效: $FORMAT"; exit 1 ;;
   esac
 fi
 
@@ -70,19 +72,10 @@ DIST_ABS="$ROOT_ABS/dist"
 BUNDLE_DIR="$ROOT_ABS/$OUTPUT_REL/bundle"
 mkdir -p "$BUNDLE_DIR"
 
-TOAD_URL="${TOAD_PACKAGING_URL:-https://github.com/Toad114514/sm64iquedx.git}"
-TOAD_REF="${TOAD_PACKAGING_REF:-main}"
-TMP="$(mktemp -d)"
-cleanup() { rm -rf "$TMP"; }
-trap cleanup EXIT
-MODULE="$TMP/sm64iquedx"
-if ! git clone --quiet --depth 1 --branch "$TOAD_REF" "$TOAD_URL" "$MODULE" 2>/dev/null; then
-  git clone --quiet --depth 1 "$TOAD_URL" "$MODULE"
-  git -C "$MODULE" fetch --quiet --depth 1 origin "$TOAD_REF"
-  git -C "$MODULE" checkout --quiet FETCH_HEAD
+# Windows Inno Setup 图标：使用上游源码树 res/icon.ico（iss 同目录引用）
+if [ -f "$ROOT_ABS/res/icon.ico" ]; then
+  cp -f "$ROOT_ABS/res/icon.ico" "$PACKAGING_DIR/platform/windows/icon.ico"
 fi
-
-python3 scripts/brand-toad.py "$MODULE" "$CFG" "$ROOT_ABS"
 
 copied=0
 copy_first() {
@@ -100,11 +93,11 @@ copy_first() {
 
 run_package() {
   ( cd "$ROOT_ABS" && IQDX_OUT_ROOT="$ROOT_ABS" \
-      sh "$MODULE/tools/package.sh" \
+      sh "$PACKAGING_DIR/package.sh" \
         --root "$ROOT_ABS" --dist "$DIST_ABS" --version "$PACK_VERSION" "$@" )
 }
 
-echo "== Toad 打包: $PLATFORM (format=$FORMAT) =="
+echo "== 打包: $PLATFORM (format=$FORMAT) =="
 
 case "$PLATFORM" in
   linux|steamos)
@@ -127,10 +120,10 @@ case "$PLATFORM" in
     ;;
   macos-arm|macos-intel)
     run_package -f "$FORMAT"
-    # Toad 的 package.sh -f all 在 macOS 只出 dmg + .app zip；pkg 由其 mkmac.sh --pkg 单独提供
+    # package.sh -f all 在 macOS 只出 dmg + .app zip；pkg 由 mkmac.sh --pkg 单独提供
     if command -v pkgbuild >/dev/null 2>&1; then
       ( cd "$ROOT_ABS" && IQDX_OUT_ROOT="$ROOT_ABS" \
-          sh "$MODULE/platform/darwin/mkmac.sh" "$DIST_ABS" "$PACK_VERSION" --pkg )
+          sh "$PACKAGING_DIR/platform/darwin/mkmac.sh" "$DIST_ABS" "$PACK_VERSION" --pkg )
     else
       echo "::warning::缺少 pkgbuild，跳过 .pkg"
     fi
@@ -152,8 +145,8 @@ case "$PLATFORM" in
 esac
 
 if [ "$copied" -eq 0 ]; then
-  echo "::error::Toad 打包没有产出任何可收集的产物（platform=$PLATFORM format=$FORMAT）"
+  echo "::error::打包没有产出任何可收集的产物（platform=$PLATFORM format=$FORMAT）"
   exit 1
 fi
-echo "== Toad 打包完成: 收集到 $copied 个产物到 $OUTPUT_REL/bundle =="
+echo "== 打包完成: 收集到 $copied 个产物到 $OUTPUT_REL/bundle =="
 ls -lh "$BUNDLE_DIR"
