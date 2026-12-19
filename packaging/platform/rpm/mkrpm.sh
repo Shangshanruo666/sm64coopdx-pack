@@ -25,6 +25,9 @@ fi
 out_root=${IQDX_OUT_ROOT:-$repo}
 dist=${1:-$out_root/dist}
 version=${2:-1.5.1}
+# RPM 的 Version 字段只允许字母数字与 . _ + 等，不允许连字符（packVersion 常带 -cn 这类预发布段）。
+# 仅 rpm 元数据做字符替换；输出 .rpm 文件名仍由 scripts/package.sh 用原始 packVersion 命名。
+rpm_version=$(printf '%s' "$version" | sed 's/[^A-Za-z0-9._+]/./g')
 
 if [ ! -x "$dist/sm64coopdx" ]; then
     echo "找不到构建产物：$dist/sm64coopdx" >&2
@@ -71,7 +74,7 @@ if [ "$print_only" -eq 1 ]; then
     echo
     echo "== 将要执行的命令 =="
     echo "rpmbuild -bb platform/rpm/sm64coopdx-chinese.spec \\"
-    echo "    --define \"_topdir <tmp>\" --define \"stage $stage\" --define \"ver $version\""
+    echo "    --define \"_topdir <tmp>\" --define \"stage $stage\" --define \"ver $rpm_version\""
     exit 0
 fi
 
@@ -91,7 +94,7 @@ cp "$here/sm64coopdx-chinese.spec" "$top/SPECS/"
 rpmbuild -bb "$top/SPECS/sm64coopdx-chinese.spec" \
     --define "_topdir $top" \
     --define "stage $stage" \
-    --define "ver $version" \
+    --define "ver $rpm_version" \
     --define "_build_id_links none"
 
 rpmfile=$(find "$top/RPMS" -type f -name '*.rpm' | head -n 1)

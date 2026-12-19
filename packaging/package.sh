@@ -242,7 +242,9 @@ do_package() {
             # makepkg 拒绝 root 运行，容器里很常见；-f all 时不该因此整步失败
             command -v makepkg >/dev/null 2>&1 || { warn "缺少 makepkg，跳过 Arch 包"; return 0; }
             # PKGBUILD 的 pkgver 是 ${IQDX_VERSION:-默认值}，让包版本跟 upstream.txt 走
-            if ! ( cd "$module/platform/pacman" && IQDX_VERSION="$VERSION" IQDX_OUT_ROOT="$ROOT" makepkg -f --nodeps ); then
+            # Arch 的 pkgver 不允许连字符（同 RPM，把 1.5.1-cn... 里的非法字符换成 .）
+            arch_version=$(printf '%s' "$VERSION" | sed 's/[^A-Za-z0-9._+]/./g')
+            if ! ( cd "$module/platform/pacman" && IQDX_VERSION="$arch_version" IQDX_OUT_ROOT="$ROOT" makepkg -f --nodeps ); then
                 warn "makepkg 失败（root 下不允许打包），跳过 Arch 包"
                 return 0
             fi
