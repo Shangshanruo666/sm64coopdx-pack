@@ -713,9 +713,9 @@ jobs:
         run: git clone --depth 1 --branch '${{ needs.config.outputs.desktop_ref }}' '${{ needs.config.outputs.desktop_url }}' sm64coopdx
       - name: 安装依赖
         run: |
+          # 不再安装 gcc@9：Homebrew 在 macOS 15+ Intel runner 上报 unsatisfied requirement
+          # （gcc@9 只支持到 Monterey）；编译/哈希实际使用的是 clang 与 CLT 自带 g++
           brew install make mingw-w64 pkg-config glfw coreutils curl
-          brew install gcc@9 || true
-          brew postinstall gcc@9 || true
       - name: 编译 glew
         run: |
           export MACOSX_DEPLOYMENT_TARGET=10.15
@@ -873,7 +873,12 @@ jobs:
           chmod +x ./platform/gradlew
           ./platform/gradlew assembleRelease
           apksigner sign --key platform/android/key.pk8 --cert platform/android/certificate.pem platform/app/build/outputs/apk/release/app-release-unsigned.apk
-          cp platform/app/build/outputs/apk/release/app-release-unsigned.apk build/us_pc/sm64coopdx.apk
+          mv platform/app/build/outputs/apk/release/app-release-unsigned.apk build/us_pc/sm64coopdx.apk
+          # 验证确实是已签名 APK（失败会让本步骤直接红）
+          apksigner verify --verbose --print-certs build/us_pc/sm64coopdx.apk
+          # 给 packaging/package.sh 的 collect_apk 用：Gradle 输出目录放一份已签名副本
+          mkdir -p platform/app/build/outputs/apk/release
+          cp build/us_pc/sm64coopdx.apk platform/app/build/outputs/apk/release/sm64coopdx.apk
       - name: 二进制哈希
         working-directory: sm64coopdx
         run: |
@@ -970,6 +975,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
+          # 汇总压缩包只作为 Actions 产物，不下载到发布 job（省 1.8G）
+          pattern: '!bundle-*'
       - name: 汇总产物
         run: |
           set -euo pipefail
@@ -978,20 +985,24 @@ jobs:
           find artifacts -path '*/bundle/*' -type f -exec cp -f {} release/ \;
           if ! ls release/* >/dev/null 2>&1; then echo '::error::没有收集到任何命名安装产物'; exit 1; fi
           ls -lh release
-          # 收集 collect-bundle 已打好的汇总压缩包
-          mkdir -p bundle
-          find artifacts -path '*bundle-*/*' -name '*.zip' -exec cp -f {} bundle/ \;
-          if ! ls bundle/* >/dev/null 2>&1; then echo '::error::没有收集到汇总压缩包'; exit 1; fi
-          ls -lh bundle
       - name: 发布 Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.config.outputs.release_tag_prefix }}${{ needs.config.outputs.pack_version }}
+          PACK_ID: ${{ needs.config.outputs.pack_id }}
+          PACK_VERSION: ${{ needs.config.outputs.pack_version }}
         run: |
           set -euo pipefail
-          gh release create "$TAG" release/* bundle/* \
+          # 清掉同版本旧命名的资产（Windows/Android 加平台标签前、以及不再上传的汇总 zip）
+          # GitHub Release 会把上传文件名里的空格规范成 '.'，两种写法都尝试删除
+          for old in \
+            "$PACK_ID $PACK_VERSION.exe" "$PACK_ID $PACK_VERSION.apk" "$PACK_ID $PACK_VERSION.zip" \
+            "$PACK_ID.$PACK_VERSION.exe" "$PACK_ID.$PACK_VERSION.apk" "$PACK_ID.$PACK_VERSION.zip"; do
+            gh release delete-asset "$TAG" "$old" -y >/dev/null 2>&1 || true
+          done
+          gh release create "$TAG" release/* \
             --title "$TAG" \
             --notes '${{ needs.config.outputs.release_notes_text }}' \
             --draft='${{ needs.config.outputs.release_draft }}' \
             --prerelease='${{ needs.config.outputs.release_prerelease }}' || \
-          gh release upload "$TAG" release/* bundle/* --clobber
+          gh release upload "$TAG" release/* --clobber

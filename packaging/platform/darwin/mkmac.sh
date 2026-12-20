@@ -170,12 +170,14 @@ fi
 # 的包也无从下手（它的错误五花八门：扩展属性、旧签名块坏掉、bundle 结构不对…）。
 if command -v codesign >/dev/null 2>&1; then
     signerr=$(mktemp)
-    if codesign --force --deep --sign - --timestamp=none "$app" 2>"$signerr"; then
-        if codesign --verify --deep "$app" >/dev/null 2>&1; then
+    # 不要用 --deep：Contents/MacOS 下的 mods 子目录会被 codesign 当成 bundle 而报
+    # "bundle format unrecognized"；嵌套 Mach-O 已由 fix_dylibs.sh 逐个签过。
+    if codesign --force --sign - --timestamp=none "$app" 2>"$signerr"; then
+        if codesign --verify --strict "$app" >/dev/null 2>&1; then
             echo "[i] 已做 ad-hoc 签名"
         else
             echo "[!] 签完了但验签不通过（arm64 机器上可能起不来）" >&2
-            codesign --verify --deep "$app" 2>&1 | sed -n '1,3p' | sed 's/^/    /' >&2 || true
+            codesign --verify --strict "$app" 2>&1 | sed -n '1,3p' | sed 's/^/    /' >&2 || true
         fi
     else
         echo "[!] ad-hoc 签名失败（不影响打包，但 arm64 机器上可能起不来）" >&2

@@ -54,7 +54,7 @@ case "$PLATFORM" in
   windows)     FORMAT_KEY=windows; LABEL=Windows ;;
   macos-arm)   FORMAT_KEY=macos;   LABEL=macOS-ARM ;;
   macos-intel) FORMAT_KEY=macos;   LABEL=macOS-Intel ;;
-  android)     FORMAT_KEY=;        LABEL= ;;
+  android)     FORMAT_KEY=;        LABEL=Android ;;
   *) echo "::error::未知平台: $PLATFORM"; exit 1 ;;
 esac
 FORMAT=all
@@ -115,7 +115,7 @@ case "$PLATFORM" in
     ;;
   windows)
     run_package -f "$FORMAT"
-    copy_first '*-setup.exe' "$PACK_ID $PACK_VERSION.exe" || true
+    copy_first '*-setup.exe' "$PACK_ID $PACK_VERSION $LABEL.exe" || true
     copy_first '*-portable.zip' "$PACK_ID $PACK_VERSION $LABEL Portable.zip" || true
     ;;
   macos-arm|macos-intel)
@@ -136,8 +136,8 @@ case "$PLATFORM" in
     run_package --apk -f no
     for f in "$DIST_ABS"/*.apk; do
       [ -f "$f" ] || continue
-      cp -f "$f" "$BUNDLE_DIR/$PACK_ID $PACK_VERSION.apk"
-      echo "  -> $PACK_ID $PACK_VERSION.apk"
+      cp -f "$f" "$BUNDLE_DIR/$PACK_ID $PACK_VERSION $LABEL.apk"
+      echo "  -> $PACK_ID $PACK_VERSION $LABEL.apk"
       copied=$((copied + 1))
       break
     done

@@ -208,7 +208,10 @@ collect_apk() {
         cp "$apk" "$DIST/sm64coopdx-chinese_${VERSION}_$(basename "$apk")"
         info "$(basename "$apk")"
     done
-    warn "release APK 默认未签名；要发布请在 Gradle 里配 signingConfig"
+    # 构建流程可能在收集前已用 apksigner 就地签名；只在文件名仍带 unsigned 时提醒
+    case "$list" in
+        *unsigned*.apk*) warn "APK 文件名含 unsigned；若未在构建步骤运行 apksigner sign，请先签名再发布" ;;
+    esac
 }
 
 # ── 2. 调 platform/ 脚本 ────────────────────────────────────────────────────
