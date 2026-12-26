@@ -1010,11 +1010,19 @@ jobs:
       - name: 发布 Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ needs.config.outputs.release_tag_prefix }}${{ needs.config.outputs.pack_version }}
+          TAG_PREFIX: ${{ needs.config.outputs.release_tag_prefix }}
           PACK_ID: ${{ needs.config.outputs.pack_id }}
           PACK_VERSION: ${{ needs.config.outputs.pack_version }}
         run: |
           set -euo pipefail
+          # 构建时间按北京时间显示（例如 2026.12.26-16:22）
+          BUILD_TIME=$(TZ='Asia/Shanghai' date '+%Y.%m.%d-%H:%M')
+          VERSION_TAG="${TAG_PREFIX}${PACK_VERSION}"
+          RELEASE_TITLE="${VERSION_TAG} ${BUILD_TIME}"
+          # Git tag 不允许空格和冒号：用 '.' 替换；Release 标题保持“版本号 构建时间”
+          TAG=$(printf '%s' "$RELEASE_TITLE" | sed 's/ /./g; s/:/./g')
+          echo "Release 标题: $RELEASE_TITLE"
+          echo "Git tag: $TAG"
           # 清掉同版本旧命名的资产（Windows/Android 加平台标签前、以及不再上传的汇总 zip）
           # GitHub Release 会把上传文件名里的空格规范成 '.'，两种写法都尝试删除
           for old in \
@@ -1023,7 +1031,7 @@ jobs:
             gh release delete-asset "$TAG" "$old" -y >/dev/null 2>&1 || true
           done
           gh release create "$TAG" release/* \
-            --title "$TAG" \
+            --title "$RELEASE_TITLE" \
             --notes '${{ needs.config.outputs.release_notes_text }}' \
             --draft='${{ needs.config.outputs.release_draft }}' \
             --prerelease='${{ needs.config.outputs.release_prerelease }}' || \
