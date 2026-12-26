@@ -22,6 +22,10 @@ on:
           - '原版'
           - 'Shangshanruo port'
           - '不安装'
+      build_updater:
+        description: '构建更新程序 coopdx_updater（默认关闭：make UPDATER=0）'
+        type: boolean
+        default: false
       desktop_url:
         description: '桌面上游 URL 覆盖（留空用 JSON 默认值）'
         type: string
@@ -79,6 +83,7 @@ env:
   USE_DJUI_MODERN: ${{ github.event.inputs.djui_modern == 'false' && 'false' || 'true' }}
   SM64IQUEDX_SOURCE: ${{ github.event.inputs.sm64iquedx_source || '原版' }}
   USE_VELOPACK: ${{ github.event.inputs.use_velopack == 'true' && 'true' || 'false' }}
+  MAKE_UPDATER: ${{ github.event.inputs.build_updater == 'true' && '1' || '0' }}
 
 jobs:
   config:
@@ -283,7 +288,7 @@ jobs:
         run: bash scripts/install-sm64iquedx.sh sm64coopdx 0
       - name: 编译
         working-directory: sm64coopdx
-        run: make -j$(nproc)
+        run: make -j$(nproc) UPDATER="$MAKE_UPDATER"
       - name: 二进制哈希
         working-directory: sm64coopdx
         run: |
@@ -291,7 +296,10 @@ jobs:
           echo "::notice ::$(./hash_file ../build/us_pc/sm64coopdx)"
       - name: 打包 zip
         working-directory: sm64coopdx/build/us_pc
-        run: zip -r sm64coopdx_Linux_${{ needs.config.outputs.suffix }}.zip dynos lang mods palettes libdiscord_game_sdk.so sm64coopdx coopdx_updater
+        run: |
+          set -- dynos lang mods palettes libdiscord_game_sdk.so sm64coopdx
+          if [ "$MAKE_UPDATER" = '1' ] && [ -f coopdx_updater ]; then set -- "$@" coopdx_updater; fi
+          zip -r sm64coopdx_Linux_${{ needs.config.outputs.suffix }}.zip "$@"
       - name: 打包
         if: env.USE_VELOPACK != 'true'
         run: bash scripts/package.sh linux
@@ -384,7 +392,7 @@ jobs:
         run: bash scripts/install-sm64iquedx.sh sm64coopdx 0
       - name: 编译
         working-directory: sm64coopdx
-        run: make -j$(nproc) HANDHELD=1
+        run: make -j$(nproc) UPDATER="$MAKE_UPDATER" HANDHELD=1
       - name: 二进制哈希
         working-directory: sm64coopdx
         run: |
@@ -392,7 +400,10 @@ jobs:
           echo "::notice ::$(./hash_file ../build/us_pc/sm64coopdx)"
       - name: 打包 zip
         working-directory: sm64coopdx/build/us_pc
-        run: zip -r sm64coopdx_SteamOS_${{ needs.config.outputs.suffix }}.zip dynos lang mods palettes libdiscord_game_sdk.so sm64coopdx coopdx_updater
+        run: |
+          set -- dynos lang mods palettes libdiscord_game_sdk.so sm64coopdx
+          if [ "$MAKE_UPDATER" = '1' ] && [ -f coopdx_updater ]; then set -- "$@" coopdx_updater; fi
+          zip -r sm64coopdx_SteamOS_${{ needs.config.outputs.suffix }}.zip "$@"
       - name: 打包
         if: env.USE_VELOPACK != 'true'
         run: bash scripts/package.sh steamos
@@ -498,7 +509,7 @@ jobs:
       - name: 编译
         working-directory: sm64coopdx
         shell: msys2 {0}
-        run: make -j$(nproc)
+        run: make -j$(nproc) UPDATER="$MAKE_UPDATER"
       - name: 二进制哈希
         working-directory: sm64coopdx
         shell: msys2 {0}
@@ -508,7 +519,10 @@ jobs:
       - name: 打包 zip
         working-directory: sm64coopdx/build/us_pc
         shell: msys2 {0}
-        run: zip -r sm64coopdx_Windows_${{ needs.config.outputs.suffix }}.zip dynos lang mods palettes coop.map discord_game_sdk.dll sm64coopdx.exe coopdx_updater.exe
+        run: |
+          set -- dynos lang mods palettes coop.map discord_game_sdk.dll sm64coopdx.exe
+          if [ "$MAKE_UPDATER" = '1' ] && [ -f coopdx_updater.exe ]; then set -- "$@" coopdx_updater.exe; fi
+          zip -r sm64coopdx_Windows_${{ needs.config.outputs.suffix }}.zip "$@"
       - name: 打包
         if: env.USE_VELOPACK != 'true'
         shell: msys2 {0}
@@ -625,7 +639,11 @@ jobs:
         working-directory: sm64coopdx
         run: |
           export PKG_CONFIG_PATH=/opt/homebrew/lib/pkgconfig:$PKG_CONFIG_PATH
-          gmake OSX_BUILD=1 -j$(sysctl -n hw.ncpu)
+          if [ "$MAKE_UPDATER" != '1' ]; then
+            # 上游 Makefile 的 .app 打包步骤无条件 cp coopdx_updater；缺失时会报错刷日志
+            perl -pi -e 's{^(\s*)cp build/us_pc/coopdx_updater \$\(APP_MACOS_DIR\); \\$}{$1if [ -f build/us_pc/coopdx_updater ]; then cp build/us_pc/coopdx_updater \$(APP_MACOS_DIR); fi; \\}m' Makefile
+          fi
+          gmake OSX_BUILD=1 -j$(sysctl -n hw.ncpu) UPDATER="$MAKE_UPDATER"
       - name: 二进制哈希
         working-directory: sm64coopdx
         run: |
@@ -749,7 +767,11 @@ jobs:
         run: bash scripts/install-sm64iquedx.sh sm64coopdx 0
       - name: 编译
         working-directory: sm64coopdx
-        run: gmake OSX_BUILD=1 -j$(sysctl -n hw.ncpu)
+        run: |
+          if [ "$MAKE_UPDATER" != '1' ]; then
+            perl -pi -e 's{^(\s*)cp build/us_pc/coopdx_updater \$\(APP_MACOS_DIR\); \\$}{$1if [ -f build/us_pc/coopdx_updater ]; then cp build/us_pc/coopdx_updater \$(APP_MACOS_DIR); fi; \\}m' Makefile
+          fi
+          gmake OSX_BUILD=1 -j$(sysctl -n hw.ncpu) UPDATER="$MAKE_UPDATER"
       - name: 二进制哈希
         working-directory: sm64coopdx
         run: |
