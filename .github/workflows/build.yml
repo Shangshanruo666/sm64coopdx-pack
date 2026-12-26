@@ -1019,8 +1019,9 @@ jobs:
           BUILD_TIME=$(TZ='Asia/Shanghai' date '+%Y.%m.%d-%H:%M')
           VERSION_TAG="${TAG_PREFIX}${PACK_VERSION}"
           RELEASE_TITLE="${VERSION_TAG} ${BUILD_TIME}"
-          # Git tag 不允许空格和冒号：用 '.' 替换；Release 标题保持“版本号 构建时间”
-          TAG=$(printf '%s' "$RELEASE_TITLE" | sed 's/ /./g; s/:/./g')
+          # Git tag 不允许空格和冒号：空格改 '-'、冒号改 '.'；
+          # 例：v1.5.1-cn.1.1.0-2026.12.26-16.22；Release 标题保持“版本号 构建时间”
+          TAG=$(printf '%s' "$RELEASE_TITLE" | sed 's/ /-/g; s/:/./g')
           echo "Release 标题: $RELEASE_TITLE"
           echo "Git tag: $TAG"
           # 清掉同版本旧命名的资产（Windows/Android 加平台标签前、以及不再上传的汇总 zip）
