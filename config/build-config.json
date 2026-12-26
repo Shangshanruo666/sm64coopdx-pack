@@ -10,11 +10,11 @@
     "releaseNotesFile": "RELEASE_NOTES.md",
     "releaseNotesText": "Built from GitHub Actions",
     "formats": {
-      "comment": "默认打包（packaging/package.sh）各平台 -f 格式：all / auto / deb / rpm / arch / mac / setup / zip / no（macOS 另外总会尝试 pkg）。",
-      "linux": "all",
-      "steamos": "all",
-      "windows": "all",
-      "macos": "all"
+      "comment": "默认打包（packaging/package.sh）各平台要跑的格式列表（也可写成空格分隔字符串或 all）：deb / rpm / arch / mac / pkg / setup / zip / no。arch 由 Docker archlinux 容器里的 makepkg 打；SteamOS 是 Arch 系，只出 Arch 包与便携 zip。",
+      "linux": ["deb", "rpm", "arch", "zip"],
+      "steamos": ["arch", "zip"],
+      "windows": ["setup", "zip"],
+      "macos": ["mac", "pkg", "zip"]
     },
     "vpk": {
       "comment": "仅 workflow_dispatch 勾选 use_velopack 时使用（Velopack 已弃用，保留该选项）。",
